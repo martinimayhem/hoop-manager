@@ -333,18 +333,27 @@ tax, two-way contracts, stretch provision, trade kickers, base-year rules.
 7. **No dead ends, no fake buttons.** The sidebar only shows sections that work; Continue only appears
    when it does something. Nothing says "coming soon".
 8. **Sidebar items open the start screen of their section**; the current section is highlighted.
-9. **Pop-ups** close with an X top right, Escape, or tapping outside, unless they ask for a decision.
-10. **The same rules for the Quick League and the Friendly match** while they still exist.
-11. **Checked automatically:** a navigation sweep visits every screen and fails if Back is missing or
+9. **Every player, club and competition name is a link** to its page, on every screen (tables,
+   inbox, contract and free-agent screens, box scores, news), as in Football Manager. Decided
+   21 Nov 2026.
+10. **One Continue.** On a screen that is itself a Continue stop (contracts, free agents, the draft,
+    a decision), the top bar's Continue *is* that screen's next step and carries its label ("On to
+    free agents"); there is never a second, different Continue on the page. Decided 21 Nov 2026.
+11. **Nothing is cut off.** No text or control is clipped, overlapped or pushed outside its box or
+    the window at any of the four sizes; long names end in "…" with the full name on hover and on
+    the linked page. Checked by the no-scroll sweep. Decided 21 Nov 2026.
+12. **Pop-ups** close with an X top right, Escape, or tapping outside, unless they ask for a decision.
+13. **The same rules for the Quick League and the Friendly match** while they still exist.
+14. **Checked automatically:** a navigation sweep visits every screen and fails if Back is missing or
     not in its place, if browser back doesn't return to the previous screen, if a screen has no way
-    out, or if a sidebar item or button leads nowhere.
+    out, or if a sidebar item, button or name link leads nowhere.
 
 ### 6.2 Screen map
 
 | Sidebar | Screens |
 |---|---|
 | **Home** | **Inbox** (news and decisions, with action buttons), next game card, league table, objective and job security. The table card has a tab per competition you are in and shows the **whole table**, paged if it doesn't fit. **During a competition's postseason** its tab shows the **playoffs** instead (current round first, then earlier rounds; each tie one line with the series score, which opens the box score), with a **Playoffs \| Table** switch; the full bracket stays on the competition's Playoffs tab. Owner's request during W2b, recorded 21 Nov 2026 |
-| **Squad** | First team, dev squad, academy, each a sortable table with three **views** (§6.4), **player page** (attributes in 5 groups with scout ranges, personality, history, contract, promises, "talk to him") |
+| **Squad** | First team, dev squad, academy, each a sortable table with three **views** (§6.4), **player page** (attributes in 5 groups with scout ranges, personality, history, contract with **Offer new contract** and **Release** (WORLD_SPEC §7.0), promises, "talk to him") |
 | **Tactics** | **Game plan** (starting five, rotation, offence, defence, tempo, intensity, key matchup), **training** (team focus, individual focus) |
 | **Schedule** | Calendar of all your competitions, results, key games marked |
 | **Competitions** | Tables, play-in and playoff brackets, cups, league stats, awards, history |
@@ -389,6 +398,34 @@ First team / Dev squad / Academy tabs. Decided 18 Nov 2026.
 - Every column sorts. Other clubs' players show **scout ranges** for numbers, as everywhere else.
   Stars are always your staff's estimate (§6.5).
 - **Personality stays on the player page only**, not in a table.
+
+**Player lists outside your club: free agents, player search, contract screen** (decided 21 Nov
+2026, after the owner's play-test: "how am I to select the right players?"). You choose players
+the way you do in Football Manager, from their numbers:
+
+- **Stats are public and exact.** Every player's season stats (games, minutes, points, rebounds,
+  assists, steals, blocks, FG%, 3P%, FT%) and his club history are shown exactly, for every
+  player, never as ranges. Only abilities, potential and attributes are scout ranges.
+- **Ranges are usable before scouting (until W8):** half-width at most **2** for players from your
+  own league, **4** for your own region (America or Europe), **6** for anyone else, narrower for
+  well-known players (WORLD_SPEC §6). A range is shown as its two ends (e.g. "64–70"), coloured
+  by its middle.
+- **Three views, as in the squad table:**
+  - **Overview:** portrait, Player (link), Pos, Age, Nat, Ability and Potential stars, last club
+    (link) and its league, Demand, Interest.
+  - **Stats:** Pos, Player, Age, then last season per game: GP, MIN, PTS, REB, AST, STL, BLK, FG%,
+    3P%, FT%.
+  - **Attributes:** Pos, Player, OVR range, then the attributes as ranges, short headers as in
+    §6.4 (with E1's group switch).
+- **Sort** on every column. **Filters:** position; age (any, under 25, 25–30, over 30);
+  **"Affordable"** (demand within your budget or cap room; on by default); interest (players who
+  won't consider you hidden by default, with a count).
+- **The selected player** opens in a side panel: portrait, name (link), stars, last club, the
+  attribute groups with their ranges, **the last three seasons' stats**, two or three
+  strengths and weaknesses from his attributes, his interest with the factors behind it (+ and −
+  lines), and the offer controls. **"Compare"** puts him next to your best player at his position:
+  ranges, stats and wage side by side.
+- Everything fits without scrolling (§6.1a); the table pages.
 - Each view fits **768 px** without sideways scrolling.
 - The chosen view is remembered on this device.
 - **From W2:** a fourth view, **Season stats** (games, minutes, points, rebounds, assists, shooting
