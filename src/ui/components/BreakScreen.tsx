@@ -18,6 +18,8 @@ import { useSort } from './sortable';
 import { useMedia } from './useMedia';
 import { createPortal } from 'react-dom';
 import { NextIcon, CheckIcon, CrossIcon, Icon } from '../icons';
+import { Info } from 'lucide-react';
+import { PlayerAttrCard, type CardAt } from './PlayerAttrCard';
 
 const other = (s: Side): Side => (s === 0 ? 1 : 0);
 const pct = (made: number, att: number) => (att > 0 ? `${Math.round((100 * made) / att)}%` : '–');
@@ -287,6 +289,13 @@ function Roster({ m, side, plan, onChange, slot }: { m: LiveMatch; side: Side; p
   const byId = new Map(t.team.players.map((p) => [p.id, p]));
   const bench = [...plan.bench, ...t.team.players.map((p) => p.id).filter((id) => !plan.starters.includes(id) && !plan.bench.includes(id))];
   const [picked, setPicked] = useState<string | null>(null);
+  // A player's attributes (your own players): on hover with a mouse, or from his (i) button.
+  const [card, setCard] = useState<CardAt | null>(null);
+  const canHover = useMedia('(hover: hover) and (pointer: fine)');
+  const rectOf = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+  };
   const set = (patch: Partial<GamePlan>) => onChange?.({ ...plan, ...patch });
   // Sorting reorders the players on court and the bench each among themselves; the sub order stays.
   const sorter = useSort<string>((id, key) => {
@@ -351,13 +360,29 @@ function Roster({ m, side, plan, onChange, slot }: { m: LiveMatch; side: Side; p
         key={id}
         className={`${onChange ? 'clickable' : ''} ${out ? 'taken' : ''} ${onCourt ? 'starter' : ''} ${picked === id ? 'selected picked-row' : ''}`}
         onClick={() => pick(id)}
-        title={out ? (ps.ejected ? 'Ejected' : 'Fouled out') : onChange ? 'Click to swap' : undefined}
+        onMouseEnter={(e) => onChange && canHover && !card?.pinned && setCard({ id, rect: rectOf(e.currentTarget), pinned: false })}
+        onMouseLeave={() => !card?.pinned && setCard(null)}
+        title={out ? (ps.ejected ? 'Ejected' : 'Fouled out') : undefined}
       >
         <td className="left">
           <span className="player-cell">
             <Portrait player={p} side={side} size={24} />
             <ShirtNumber player={p} side={side} />
             <span className="brk-name">{p.name}</span>
+            {onChange && (
+              <button
+                className="brk-info"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const tr = e.currentTarget.closest('tr')!;
+                  setCard(card?.pinned && card.id === id ? null : { id, rect: rectOf(tr), pinned: true });
+                }}
+                aria-label={`${p.name}: attributes`}
+                title="Attributes"
+              >
+                <Info size={16} aria-hidden="true" />
+              </button>
+            )}
           </span>
         </td>
         <td className="left muted">{p.position}</td>
@@ -421,6 +446,7 @@ function Roster({ m, side, plan, onChange, slot }: { m: LiveMatch; side: Side; p
           {sorter.sortButton}
         </div>
       )}
+      {card && byId.get(card.id) && <PlayerAttrCard player={byId.get(card.id) as Player} at={card} onClose={() => setCard(null)} />}
       <table className="brk-table eq">
         <thead>
           <tr>
