@@ -2,6 +2,7 @@
 // what Continue stopped for (the postseason, a draw, knocked out, your season over), Key moments, and
 // the season review with "Start the next season". Within the screen rules: nothing scrolls, 14 px.
 
+import { ClubLink, CompLink, LinkedText, PlayerLink } from './links';
 import { useRef, useState } from 'react';
 import { setGamePlan } from '../../../engine/match';
 import type { GamePlan, MatchState, Side } from '../../../engine/types';
@@ -65,7 +66,9 @@ export function SituationCard({ w }: { w: World }) {
       <h2>Your season</h2>
       <ul className="cr-lines">
         {lines.map((l) => (
-          <li key={l}>{l}</li>
+          <li key={l}>
+            <LinkedText text={l} />
+          </li>
         ))}
       </ul>
     </section>
@@ -82,10 +85,10 @@ function TieCard({ w, t, nav }: { w: World; t: Tie; nav: Nav }) {
   const me = w.human?.club;
   const row = (c: string) => (
     <div className={`cr-tie-row ${t.winner === c ? 'won' : t.winner ? 'lost' : ''} ${c === me ? 'me' : ''}`}>
-      <button className="cr-name with-badge" onClick={() => nav.go({ kind: 'club', id: c })}>
+      <ClubLink id={c} look="name" className="with-badge">
         <Badge club={clubById(w, c)!} size={20} />
         <span className="cr-ellipsis">{nameOf(w, c)}</span>
-      </button>
+      </ClubLink>
       {last ? (
         <button className="cr-tie-score" onClick={() => nav.go({ kind: 'game', id: String(last.id) })} title={`The box score of ${t.bestOf > 1 ? 'the last game' : 'the game'}, ${shortDate(w.season, last.day)}`}>
           {t.bestOf > 1 ? (wins[c] ?? 0) : last.home === c ? last.score![0] : last.score![1]}
@@ -111,11 +114,11 @@ function TieLine({ w, t, nav }: { w: World; t: Tie; nav: Nav }) {
   const me = w.human?.club;
   const score = (c: string) => (t.bestOf > 1 ? (wins[c] ?? 0) : last ? (last.home === c ? last.score![0] : last.score![1]) : '');
   const side = (c: string, right = false) => (
-    <button className={`cr-name with-badge cr-tie-club ${right ? 'right' : ''} ${t.winner === c ? 'won' : t.winner ? 'lost' : ''} ${c === me ? 'me' : ''}`} onClick={() => nav.go({ kind: 'club', id: c })}>
+    <ClubLink id={c} look="name" className={`with-badge cr-tie-club ${right ? 'right' : ''} ${t.winner === c ? 'won' : t.winner ? 'lost' : ''} ${c === me ? 'me' : ''}`}>
       {!right && <Badge club={clubById(w, c)!} size={20} />}
       <span className="cr-ellipsis">{nameOf(w, c)}</span>
       {right && <Badge club={clubById(w, c)!} size={20} />}
-    </button>
+    </ClubLink>
   );
   return (
     <div className="cr-tie-line">
@@ -232,7 +235,7 @@ export function CupScreen({ w, id, nav }: { w: World; id: string; nav: Nav }) {
 // ---------------------------------------------------------------------------
 // History: champions and cup winners per season
 
-export function HistoryScreen({ w, nav }: { w: World; nav: Nav }) {
+export function HistoryScreen({ w }: { w: World; nav: Nav }) {
   const seasons = [...(w.history ?? [])].reverse();
   const [i, setI] = useState(0);
   const [group, setGroup] = useState(0);
@@ -284,9 +287,9 @@ export function HistoryScreen({ w, nav }: { w: World; nav: Nav }) {
                 <div key={k} className="cr-review-pos">
                   <dt>{k === BL_FINAL ? 'Big League champion' : compLabel(w, k)}</dt>
                   <dd>
-                    <button className="cr-name" onClick={() => nav.go({ kind: 'club', id: a.champions[k] })}>
+                    <ClubLink id={a.champions[k]} look="name">
                       {nameOf(w, a.champions[k])}
-                    </button>
+                    </ClubLink>
                   </dd>
                 </div>
               ))}
@@ -312,7 +315,7 @@ export function MomentScreen({ w, crumbs, onContinue, onSimToEnd, onLeave }: { w
           <section className="cr-card">
             {(m?.lines ?? []).map((l) => (
               <p key={l} className="cr-moment-line">
-                {l}
+                <LinkedText text={l} />
               </p>
             ))}
           </section>
@@ -321,7 +324,9 @@ export function MomentScreen({ w, crumbs, onContinue, onSimToEnd, onLeave }: { w
               <h2>Your season so far</h2>
               <ul className="cr-lines">
                 {situationLines(w).map((l) => (
-                  <li key={l}>{l}</li>
+                  <li key={l}>
+            <LinkedText text={l} />
+          </li>
                 ))}
               </ul>
             </section>
@@ -375,7 +380,6 @@ export function KeyMomentsScreen({
   const card = quarterCard(s, after);
   const team = inp.teams[side];
   const opp = inp.teams[1 - side];
-  const names = (sd: Side, id: string) => s.teams[sd].team.players.find((p) => p.id === id)?.name ?? id;
   const change = (p: GamePlan) => {
     setPlan(p);
     setGamePlan(s, side, p);
@@ -398,7 +402,7 @@ export function KeyMomentsScreen({
             {stop.kind === 'break' ? (after === 2 ? 'Halftime' : `End of the ${ordinal(after)} quarter`) : stop.kind === 'live' ? '5 minutes left' : 'Final'}
           </h1>
           <span className="cr-game-score">
-            {inp.teams[0].abbr} {s.teams[0].score}–{s.teams[1].score} {inp.teams[1].abbr}
+            <ClubLink id={inp.teams[0].id} short /> {s.teams[0].score}–{s.teams[1].score} <ClubLink id={inp.teams[1].id} short />
           </span>
           {isKey(w, g) && <KeyTag />}
           <div className="cr-tabs" role="tablist" aria-label="Break">
@@ -423,7 +427,9 @@ export function KeyMomentsScreen({
               <dl className="cr-facts">
                 {([0, 1] as const).map((sd) => (
                   <div key={sd} className="cr-review-pos">
-                    <dt>{inp.teams[sd].name}</dt>
+                    <dt>
+                      <ClubLink id={inp.teams[sd].id} />
+                    </dt>
                     <dd>
                       <b>{card.points[sd]}</b> points · best run {card.runs[sd]}–0
                     </dd>
@@ -436,7 +442,7 @@ export function KeyMomentsScreen({
               <ul className="cr-lines">
                 {card.top.map((t) => (
                   <li key={`${t.side}${t.id}`}>
-                    {names(t.side, t.id)} ({inp.teams[t.side].abbr}), {t.pts}
+                    <PlayerLink id={t.id} /> (<ClubLink id={inp.teams[t.side].id} short />), {t.pts}
                   </li>
                 ))}
               </ul>
@@ -457,7 +463,9 @@ export function KeyMomentsScreen({
                   {([0, 1] as const).map((sd) => (
                     <tr key={sd}>
                       <td className="left">
-                        <b>{inp.teams[sd].abbr}</b>
+                        <b>
+                          <ClubLink id={inp.teams[sd].id} short />
+                        </b>
                       </td>
                       {s.teams[sd].quarterPoints.slice(0, after).map((q, i) => (
                         <td key={i}>{q}</td>
@@ -516,7 +524,7 @@ function UpAndDown({ w, m }: { w: World; m: ReturnType<typeof movements> }) {
     !ids.length ? <span className="muted">none</span> : ids.map((c, i) => (
       <span key={c} className={c === me ? 'me' : ''}>
         {i ? ', ' : ''}
-        {nameOf(w, c)}
+        <ClubLink id={c} />
       </span>
     ));
   return (
@@ -593,7 +601,7 @@ export function SeasonReview({ w, crumbs, onLeave, onNext }: { w: World; crumbs:
         <div className="cr-row-head start">
           <Badge club={me} size={44} />
           <h1>
-            {me.name}: the {w.season}–{String(w.season + 1).slice(2)} season
+            <ClubLink id={me.id} />: the {w.season}–{String(w.season + 1).slice(2)} season
           </h1>
           <span className="cr-sub">
             {won}–{games.length - won} in all games
@@ -619,7 +627,9 @@ export function SeasonReview({ w, crumbs, onLeave, onNext }: { w: World; crumbs:
               <h2>Final positions</h2>
               <ul className="cr-lines">
                 {situationLines(w).map((l) => (
-                  <li key={l}>{l}</li>
+                  <li key={l}>
+            <LinkedText text={l} />
+          </li>
                 ))}
               </ul>
             </section>
@@ -637,7 +647,9 @@ export function SeasonReview({ w, crumbs, onLeave, onNext }: { w: World; crumbs:
               {champs.slice(fit.from, fit.to).map(([k, c]) => (
                 <div key={k} className="cr-review-pos">
                   <dt>{k === BL_FINAL ? 'Big League champion' : compLabel(w, k)}</dt>
-                  <dd className={c === me.id ? 'me' : ''}>{nameOf(w, c)}</dd>
+                  <dd className={c === me.id ? 'me' : ''}>
+                    <ClubLink id={c} />
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -649,20 +661,27 @@ export function SeasonReview({ w, crumbs, onLeave, onNext }: { w: World; crumbs:
           <div className="cr-review-grid two">
             <section className="cr-card">
               <h2>Your best players</h2>
+              <span className="cr-sub">Per game, all competitions</span>
               <table className="cr-table cr-mini">
                 <thead>
                   <tr>
                     <th className="left">Player</th>
-                    <th style={{ width: 40 }}>G</th>
-                    <th style={{ width: 50 }}>PTS</th>
-                    <th style={{ width: 50 }}>REB</th>
-                    <th style={{ width: 50 }}>AST</th>
+                    <th className="left" style={{ width: 44 }} title="Position">Pos</th>
+                    <th style={{ width: 44 }}>Age</th>
+                    <th style={{ width: 40 }} title="Games">G</th>
+                    <th style={{ width: 50 }} title="Points per game">PTS</th>
+                    <th style={{ width: 50 }} title="Rebounds per game">REB</th>
+                    <th style={{ width: 50 }} title="Assists per game">AST</th>
                   </tr>
                 </thead>
                 <tbody>
                   {best.map(({ id, x }) => (
                     <tr key={id}>
-                      <td className="left">{w.players[id].p.name}</td>
+                      <td className="left">
+                        <PlayerLink id={id} />
+                      </td>
+                      <td className="left muted">{w.players[id].p.position}</td>
+                      <td>{w.season - w.players[id].born}</td>
                       <td>{x!.s.games}</td>
                       <td>{x!.ppg.toFixed(1)}</td>
                       <td>{x!.rpg.toFixed(1)}</td>
@@ -673,22 +692,33 @@ export function SeasonReview({ w, crumbs, onLeave, onNext }: { w: World; crumbs:
               </table>
             </section>
             <section className="cr-card">
-              <h2>League leaders · {league.name}</h2>
+              <h2>
+                League leaders · <CompLink id={league.id} />
+              </h2>
+              <span className="cr-sub">Points per game</span>
               <table className="cr-table cr-mini">
                 <thead>
                   <tr>
                     <th className="left">Player</th>
-                    <th className="left" style={{ width: '38%' }}>
+                    <th className="left" style={{ width: 44 }} title="Position">Pos</th>
+                    <th style={{ width: 44 }}>Age</th>
+                    <th className="left" style={{ width: '32%' }}>
                       Club
                     </th>
-                    <th style={{ width: 50 }}>PTS</th>
+                    <th style={{ width: 50 }} title="Points per game">PTS</th>
                   </tr>
                 </thead>
                 <tbody>
                   {leaders.map(({ id, x }) => (
                     <tr key={id} className={w.players[id].club === me.id ? 'me' : ''}>
-                      <td className="left">{w.players[id].p.name}</td>
-                      <td className="left muted">{nameOf(w, w.players[id].club!)}</td>
+                      <td className="left">
+                        <PlayerLink id={id} />
+                      </td>
+                      <td className="left muted">{w.players[id].p.position}</td>
+                      <td>{w.season - w.players[id].born}</td>
+                      <td className="left muted">
+                        <ClubLink id={w.players[id].club!} />
+                      </td>
                       <td>{x!.ppg.toFixed(1)}</td>
                     </tr>
                   ))}

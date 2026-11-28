@@ -7,10 +7,11 @@ import { NextIcon, PrevIcon } from '../../icons';
 import { HEAD_VIEWBOX, portraitUrl, type Kit } from '../../looks';
 import { composite } from '../../../engine/ratings';
 import { hashUnit } from '../../../game/pricing';
-import { DEFAULT_SCOUT_ACCURACY, scoutRating, type Range } from '../../../game/scouting';
+import { DEFAULT_SCOUT_ACCURACY, scoutAttr, scoutRating, type AttrKey, type Range } from '../../../game/scouting';
 import { MIN_CONTRACT, THRESHOLD_MIN_AGE, money } from '../../../game/world/money';
 import { COUNTRY_CODE3, COUNTRY_NAME } from '../../../game/world/places';
-import { ageOf, clubById, moneySummary, starScale, toStars, type MoneySummary, type StarScale } from '../../../game/world/query';
+import { rangeHalf } from '../../../game/season/market';
+import { ageOf, clubById, deadWages, moneySummary, starScale, toStars, type MoneySummary, type StarScale } from '../../../game/world/query';
 import { MORALES, type Morale, type World, type WorldClub, type WorldPlayer } from '../../../game/world/types';
 
 export const country = (code: string) => COUNTRY_NAME[code] ?? code;
@@ -21,13 +22,28 @@ export function isMine(w: World, wp: WorldPlayer): boolean {
   return !!w.human && (wp.status === 'club' || wp.status === 'dev' || wp.status === 'academy') && wp.club === w.human.club;
 }
 
+/**
+ * How wide a range may be before scouts exist (W8): ±2 for a player from your own league, ±4 from your
+ * own region (America or Europe), ±6 for anyone else (GAME_FLOW §6.4, WORLD_SPEC §6). A free agent
+ * counts where he last played, else his country's region.
+ */
+export function rangeCap(w: World, wp: WorldPlayer): number {
+  return rangeHalf(w, wp);
+}
+
+/** One attribute: exact for your own, a capped scout's range for anyone else. */
+export function attrRange(w: World, wp: WorldPlayer, key: AttrKey): Range {
+  if (isMine(w, wp)) return { lo: wp.p.attrs[key], hi: wp.p.attrs[key] };
+  return scoutAttr(wp.p, key, wp.reputation, DEFAULT_SCOUT_ACCURACY, 0, rangeCap(w, wp));
+}
+
 /** His overall: exact for your own, a scout's range for anyone else. */
 export function overallRange(w: World, wp: WorldPlayer): Range {
   if (isMine(w, wp)) {
     const v = Math.round(composite(wp.p).overall);
     return { lo: v, hi: v };
   }
-  return scoutRating(wp.p, 'overall', wp.reputation, DEFAULT_SCOUT_ACCURACY);
+  return scoutRating(wp.p, 'overall', wp.reputation, DEFAULT_SCOUT_ACCURACY, rangeCap(w, wp));
 }
 
 /**
@@ -171,12 +187,19 @@ function readableOn(hex: string): string {
 
 /** "Cap space $6.0M", "Over the cap $12.4M", "Budget room $4.6M": the top bar's money line. */
 export function moneyLine(s: MoneySummary): { label: string; value: string; warn: boolean } {
-  if (s.system === 'cap') return s.space >= 0 ? { label: 'Cap space', value: money(s.space), warn: false } : { label: 'Over the cap', value: money(-s.space), warn: true };
-  return { label: 'Budget room', value: money(s.room), warn: s.room < 0 };
+  if (s.system === 'cap') return s.space >= 0 ? { label: 'Cap space this season', value: money(s.space), warn: false } : { label: 'Over the cap this season', value: money(-s.space), warn: true };
+  return s.room >= 0 ? { label: 'Budget room this season', value: money(s.room), warn: false } : { label: 'Over budget this season', value: money(-s.room), warn: true };
 }
 
 /** A contract's last season: a 2-year deal signed for 2026–27 runs to the summer of 2028. */
 export const contractEnd = (w: World, years: number) => w.season + years;
+
+/**
+ * The squad table's short form of contractEndText: "This summer" in the last season, else "2029 · 3 left"
+ * ("2029" alone where a Years left column stands next to it: cap clubs).
+ */
+export const contractEndShort = (w: World, years: number, withLeft = true) =>
+  years <= 0 ? 'Run out' : years === 1 ? 'This summer' : withLeft ? `${w.season + years} · ${years} left` : `${w.season + years}`;
 
 // ---------------------------------------------------------------------------
 // The payroll bar (GAME_FLOW §4.4): one bar with the lines marked, this season's money filled in and
@@ -248,6 +271,9 @@ function Legend({ items }: { items: [string, ReactNode, string?][] }) {
 export function PayrollBar({ w, club }: { w: World; club: WorldClub }) {
   const s = moneySummary(w, club);
   const mine = w.human?.club === club.id;
+  // Released players' wages keep counting until their contracts would have ended (WORLD_SPEC §7.0).
+  const dead = deadWages(club, w.season);
+  const deadNext = deadWages(club, w.season + 1);
   if (s.system === 'cap') {
     const status =
       s.payroll < s.floor
@@ -276,7 +302,10 @@ export function PayrollBar({ w, club }: { w: World; club: WorldClub }) {
           ]}
         />
         <Legend items={[['This season', money(s.payroll)], ['Committed for next season', money(s.next), 'ghost']]} />
-        <p className="cr-note">{status} Dev-squad players are on minimum deals outside the cap.</p>
+        <p className="cr-note">
+          {status} Dev-squad players are on minimum deals outside the cap.
+          {dead > 0 && ` Released players' wages still count: ${money(dead)} this season, ${money(deadNext)} next.`}
+        </p>
       </section>
     );
   }
@@ -292,7 +321,8 @@ export function PayrollBar({ w, club }: { w: World; club: WorldClub }) {
       <Bar value={s.committed} next={s.next} max={s.budget * 1.08} tone="var(--accent)" lines={[{ at: s.budget, label: `Budget ${money(s.budget)}`, tone: 'var(--text)' }]} />
       <Legend items={[['Wages this season', money(s.committed)], ['Committed for next season', money(s.next), 'ghost']]} />
       <p className="cr-note">
-        One budget pays wages, staff and buyout fees. Wages: first team {money(s.committed - devWages(w, club))}, dev squad {money(devWages(w, club))}. Room left: <b>{money(s.room)}</b>.
+        One budget pays wages, staff and buyout fees. Wages: first team {money(s.committed - devWages(w, club) - dead)}, dev squad {money(devWages(w, club))}
+        {dead > 0 && <>, released players {money(dead)} (next season {money(deadNext)})</>}. Room left: <b>{money(s.room)}</b>.
       </p>
       {t && (
         <div className="cr-threshold">
@@ -354,6 +384,24 @@ export function useFitRows(total: number, rowSelector: string, resetKey: unknown
     ro.observe(document.body);
     return () => ro.disconnect();
   }, []);
+  // A list in a box whose height changes without the window changing (a panel beside it grows or
+  // shrinks): smaller, check again (fewer rows); bigger, fit again from all rows. (The pager showing up
+  // makes the box smaller, so paging never starts it over.)
+  useEffect(() => {
+    const b = box?.current;
+    if (!b) return;
+    let h = b.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const now = b.clientHeight;
+      if (Math.abs(now - h) < 2) return;
+      const grew = now > h;
+      h = now;
+      if (grew) setSize(total);
+      else recheck((n) => n + 1);
+    });
+    ro.observe(b);
+    return () => ro.disconnect();
+  }, [box, total]);
   useLayoutEffect(() => {
     const de = document.scrollingElement ?? document.documentElement;
     const b = box?.current;

@@ -2476,3 +2476,655 @@
   flex-shrink: 1;
   min-width: 48px;
 }
+
+/* Names are links (GAME_FLOW §6.1b rule 9): they read as text, underline on hover, end in "…" when long. */
+.cr .cr-link,
+.cr-link {
+  display: inline;
+  min-height: 0;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.cr .cr-link:hover,
+.cr-link:hover {
+  color: var(--cr-blue);
+  text-decoration: underline;
+  box-shadow: none;
+  background: none;
+}
+@media (pointer: coarse) {
+  /* A touch target as tall as its row: the line stays the same, the tap area grows. */
+  .cr .cr-link {
+    display: inline-block;
+    min-height: 32px;
+    line-height: 32px;
+  }
+}
+
+/* Inbox: a message that needs your answer (GAME_FLOW §3.3). */
+.cr-inbox li.decision {
+  border-left: 3px solid var(--warn);
+  padding-left: 10px;
+}
+/* Continue's "Respond" on Home marks the message that waits (two names, so a second press marks it again). */
+.cr-inbox li.decision.ask {
+  animation: cr-ask 1.2s ease-out;
+}
+.cr-inbox li.decision.ask-again {
+  animation: cr-ask-again 1.2s ease-out;
+}
+@keyframes cr-ask {
+  from { background: color-mix(in srgb, var(--warn) 35%, transparent); }
+  to { background: transparent; }
+}
+@keyframes cr-ask-again {
+  from { background: color-mix(in srgb, var(--warn) 35%, transparent); }
+  to { background: transparent; }
+}
+.cr-inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.cr-inbox .cr-tag {
+  margin-left: 8px;
+}
+
+/* ---- Contracts and free agents as FM's Contract Negotiation and Player Search (GAME_FLOW §6.4) ---- */
+.mk .mk-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+}
+.mk .mk-strip h1 {
+  margin-right: 8px;
+}
+.mk-room {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.15;
+}
+.mk-room b {
+  font-family: var(--cr-head);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.mk-room.warn b,
+.mk-rooms .mk-room.warn b {
+  color: var(--warn);
+}
+.mk-state span:last-child {
+  font-size: 14px;
+}
+.mk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.cr .mk-select {
+  min-height: var(--tap);
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 14px;
+}
+.cr .mk-table {
+  table-layout: auto;
+  width: 100%;
+}
+.cr .mk-table td {
+  height: 44px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  white-space: nowrap;
+}
+.cr .mk-table tr.clickable {
+  cursor: pointer;
+}
+.cr .mk-table tr.on td {
+  background: var(--panel-2);
+}
+.mk-who-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.mk-who-text {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+.cr .mk-who {
+  max-width: 220px;
+}
+.cr .mk-club {
+  max-width: 170px;
+}
+.mk-who-text .cr-link {
+  max-width: 190px;
+}
+.mk-stars-cell .cr-stars {
+  justify-content: center;
+}
+.mk-range {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cr .cr-card.mk-panel {
+  min-height: 0;
+  overflow: hidden;
+  padding: 10px 14px;
+  gap: 8px;
+}
+.mk-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.mk-head-id {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.mk-name {
+  font-size: 18px;
+  min-width: 0;
+}
+.mk-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.cr .mk-profile {
+  gap: 6px;
+  white-space: nowrap;
+}
+.mk-tabs {
+  align-self: flex-start;
+}
+.mk-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.mk-why {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: baseline;
+}
+.mk-why ul {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.mk-why li.good,
+.mk-sw .good {
+  color: var(--good);
+}
+.mk-why li.bad,
+.mk-sw .bad {
+  color: var(--cr-red);
+}
+.mk-money {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.mk-money .warn {
+  color: var(--warn);
+  font-weight: 700;
+}
+.mk-money .good {
+  color: var(--good);
+  font-weight: 700;
+}
+.mk-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+}
+.mk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mk-rooms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.mk-rooms .mk-room b {
+  font-size: 17px;
+}
+.cr .mk-offer-btn {
+  min-height: var(--tap);
+  min-width: 96px;
+  justify-content: center;
+}
+.mk-attrs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 16px;
+}
+.mk-attr-group {
+  display: flex;
+  flex-direction: column;
+}
+.mk-attr {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mk-sw {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cr .mk-season td,
+.cr .mk-compare td {
+  height: auto;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.mk-compare th .cr-link {
+  max-width: 120px;
+}
+@media (max-width: 1100px) {
+  .cr .mk-who {
+    max-width: 160px;
+  }
+  .mk-who-text .cr-link {
+    max-width: 140px;
+  }
+  .cr .mk-club {
+    max-width: 120px;
+  }
+}
+
+/* Contract actions on the player page and the squad table's row action (WORLD_SPEC §7.0). */
+.cr-contract-head {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.cr-contract-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.cr .cr-chip.link.danger {
+  color: var(--cr-red);
+}
+.cr .cr-row-action {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  margin-left: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+}
+.cr .cr-row-action:hover {
+  color: var(--text);
+  border-color: var(--cr-blue);
+}
+@media (pointer: coarse) {
+  .cr .cr-row-action {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+}
+
+.cr .cr-continue-top {
+  flex-shrink: 0;
+}
+.mk-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mk-season-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cr .cr-deals-body {
+  grid-template-columns: minmax(0, 1fr) 330px;
+}
+.cr .mk-table th,
+.cr .mk-table td {
+  padding-left: 5px;
+  padding-right: 5px;
+}
+.cr .mk-table td.mk-stars-cell {
+  width: 62px;
+}
+@media (max-width: 1100px) {
+  .cr .cr-deals-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cr .mk-compare {
+  table-layout: fixed;
+  width: 100%;
+}
+.cr .mk-compare th,
+.cr .mk-compare td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-compare th .cr-link {
+  max-width: 100%;
+}
+.cr .mk-table td.mk-club {
+  max-width: 140px;
+}
+.mk-club .mk-who-text {
+  max-width: 140px;
+}
+.mk-club .mk-who-text .cr-link,
+.mk-club .mk-who-text .cr-sub {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cr .mk-table td.mk-who {
+  max-width: 190px;
+}
+.mk-who-text .cr-link {
+  max-width: 150px;
+}
+.mk-table.view-stats th,
+.mk-table.view-stats td {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.cr .cr-continue-top {
+  padding: 0 16px;
+}
+.mk-stars .mk-profile {
+  margin-left: auto;
+}
+.mk-head {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.cr .cr-deals-body {
+  grid-template-columns: minmax(0, 1fr) 318px;
+}
+.cr .mk-table td.mk-club,
+.mk-club .mk-who-text,
+.mk-club .mk-who-text .cr-link,
+.mk-club .mk-who-text .cr-sub {
+  max-width: 118px;
+}
+.mk-who-text .cr-link {
+  max-width: 132px;
+}
+.cr .mk-table th,
+.cr .mk-table td {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+@media (max-width: 1100px) {
+  .cr .cr-deals-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mk-offer {
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+.mk-offer .cr-stepper {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.mk-offer .cr-stepper > b {
+  min-width: 76px;
+  font-size: 14px;
+}
+@media (pointer: fine) {
+  .mk-offer .cr-back.icon {
+    width: 32px;
+    min-height: 32px;
+    height: 32px;
+  }
+}
+.cr .mk-demand-link {
+  color: var(--cr-blue);
+  align-self: flex-start;
+}
+.mk-leaves b.warn {
+  color: var(--warn);
+}
+.cr .mk-table td.mk-status {
+  white-space: normal;
+  max-width: 120px;
+  line-height: 1.15;
+}
+.cr .mk-profile {
+  margin-left: auto;
+}
+
+.mk-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .mk-offer-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 16px;
+    align-items: start;
+  }
+  .cr .cr-card.mk-panel {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .mk-offer {
+    flex-wrap: wrap;
+  }
+  .cr .mk-table td.mk-stars-cell {
+    width: 46px;
+  }
+  .cr .mk-table td.mk-status {
+    max-width: 78px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .mk-compare-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .cr .mk-table td.mk-who {
+    max-width: 128px;
+  }
+  .mk-who-text .cr-link {
+    max-width: 120px;
+  }
+  .cr .mk-table td.mk-club,
+  .mk-club .mk-who-text,
+  .mk-club .mk-who-text .cr-link,
+  .mk-club .mk-who-text .cr-sub {
+    max-width: 96px;
+  }
+}
+
+/* The top bar: nothing cut off (GAME_FLOW §6.1b rule 11). Lines a little taller than the font, so
+   ascenders and accents (Š, Ć, É) never touch a box that hides its overflow. */
+.tb .cr-top-club > div {
+  padding: 2px 0;
+  justify-content: center;
+}
+.tb .cr-top-name,
+.tb .cr-top-comps,
+.tb .cr-top-date .cr-label,
+.tb .cr-top-money .cr-label {
+  line-height: 1.3;
+}
+.tb .cr-top-date {
+  justify-content: center;
+  gap: 0;
+}
+.tb .cr-date {
+  line-height: 1.2;
+}
+
+/* Inbox: a long message shows three lines and "…" (the whole text on hover), so one message never
+   overflows its box (GAME_FLOW §6.1b rule 11). */
+.cr-inbox li > span.cr-inbox-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* ---- Contract and free-agent screens: the layout that fits (GAME_FLOW §6.1a, §6.1b rule 11) ----
+   Desktop: the negotiation panel beside the table, everything in one column that fits 650 px of page.
+   Tablet landscape: the panel under the table as one wide strip (head and tabs on one line, the body in
+   columns), so the table keeps five rows. Tablet portrait (768 × 1024): the panel under the table. */
+.cr .cr-deals-body {
+  grid-template-columns: minmax(0, 1fr) 352px;
+}
+@media (min-width: 1600px) {
+  .cr .cr-deals-body {
+    grid-template-columns: minmax(0, 1fr) 420px;
+  }
+}
+.mk-field-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cr .mk-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+.mk-offer .cr-stepper > b {
+  min-width: 64px;
+  text-align: center;
+}
+.cr .mk-demand-link {
+  font-size: 14px;
+}
+.cr .mk-panel .cr-offer-note {
+  margin: 0;
+}
+.cr .mk-panel .mk-tabs button {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.cr .mk-tabs-row .mk-profile {
+  margin-left: auto;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+@media (max-width: 1100px) {
+  .cr .cr-deals-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 1100px) and (orientation: landscape) {
+  .cr .cr-card.mk-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 16px;
+  }
+  .cr .mk-panel > .mk-body,
+  .cr .mk-panel > .cr-sub {
+    grid-column: 1 / -1;
+  }
+  .cr .mk-panel .mk-head img,
+  .cr .mk-panel .mk-head svg {
+    max-height: 44px;
+  }
+  .cr .mk-offer-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 8px 20px;
+    align-items: start;
+  }
+  .cr .mk-offer-body > .mk-col:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 16px;
+    align-items: start;
+  }
+  .cr .mk-offer-body > .mk-col:first-child .mk-why {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .cr .mk-details-body {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 6px 20px;
+    align-items: start;
+  }
+  .cr .mk-details-body .mk-attrs {
+    grid-row: 1 / span 2;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* The contract screen's Status on one line where there is room ("Agreed $96k to 2030"). */
+@media (min-width: 1101px) {
+  .cr .mk-table td.mk-status {
+    white-space: nowrap;
+    max-width: none;
+  }
+}

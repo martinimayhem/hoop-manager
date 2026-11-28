@@ -3,7 +3,9 @@
 // Simulate, the match, the result), the season review, and saving: after every matchday, and when you
 // leave the career (GAME_FLOW §6.1b).
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { CareerLinks } from './links';
+import { RESPOND_EVENT } from './season';
 import type { GamePlan, MatchState, Side } from '../../../engine/types';
 import { longDate } from '../../../game/season/calendar';
 import {
@@ -47,7 +49,7 @@ import { KeyMomentsScreen, MomentScreen, SeasonReview } from './postseason';
 import { playToNextStop, type KeyStop } from '../../../game/season/keymoments';
 import { startNextSeason } from '../../../game/season/rollover';
 import { careerStore } from './store';
-import { autoFill, closeContracts, closeFreeAgency, expiring, letGo, offer, offseasonOf } from '../../../game/season/contracts';
+import { answerRequest, autoFill, closeContracts, closeFreeAgency, letGo, offer, offseasonOf, openDecisions, releasePlayer, shortOf, SQUAD, undecided, undecidedQuestion } from '../../../game/season/contracts';
 import type { DealActions } from './contracts';
 
 /** Timings for the console and the headless checks (slice brief W2a: a matchday under 1 s). */
@@ -98,6 +100,8 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
   }, []);
 
   const go = (v: CareerView, replace = false) => app.go({ s: 'career', slot, view: v }, { replace });
+  // Names are links on every career screen (GAME_FLOW §6.1b rule 9).
+  const provide = (el: ReactElement) => <CareerLinks.Provider value={{ w: world, go: (v) => go(v) }}>{el}</CareerLinks.Provider>;
   const confirm = useConfirm();
   const [busy, setBusy] = useState<{ title: string; progress: number | null } | null>(null);
 
@@ -134,6 +138,7 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
     if (r.stop === 'gameDay') go({ kind: 'prep' });
     else if (r.stop === 'moment' || (r.stop === 'reached' && playOf(r.w).moment)) go({ kind: 'moment' });
     else if (r.stop === 'end') go({ kind: 'review' });
+    else if (r.stop === 'decision') go({ kind: 'home' });
     else if (r.stop === 'offseason') go({ kind: offseasonOf(r.w)!.step === 'contracts' ? 'contracts' : 'freeagents' });
     else go({ kind: 'home' });
     setBusy(null);
@@ -157,25 +162,45 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
     onLetGo: (id, yes) => commitDeal(letGo(latest.current, id, yes)),
     onContractsDone: () => {
       const w = latest.current;
-      const me = w.human!.club;
-      const undecided = expiring(w, me).filter((wp) => !offseasonOf(w)!.letGo.includes(wp.p.id));
+      const open = undecided(w);
       const finish = () => {
         commitDeal(closeContracts(latest.current));
         go({ kind: 'freeagents' }, true);
       };
-      if (!undecided.length) return finish();
+      if (!open.length) return finish();
+      // Asked once (GAME_FLOW §6.1b rule 10).
       confirm.ask(
         {
-          title: undecided.length === 1 ? '1 player has no new deal' : `${undecided.length} players have no new deal`,
-          body: `${undecided.map((wp) => wp.p.name).join(", ")} will leave as free agents. Other clubs can sign them.`,
-          confirm: 'Let them go',
+          title: undecidedQuestion(open.length),
+          body: `${open.map((wp) => wp.p.name).join(", ")}: no new deal. They join the free agents, and other clubs can sign them.`,
+          confirm: 'Continue',
           cancel: 'Keep talking',
         },
         finish,
       );
     },
     onAutoFill: () => commitDeal(autoFill(latest.current)),
+    onRelease: (id) => commitDeal(releasePlayer(latest.current, id)),
+    onDecision: (index, answer) => {
+      const item = playOf(latest.current).inbox[index];
+      commitDeal(answerRequest(latest.current, index, answer));
+      if (answer === 'talk' && item?.decision) go({ kind: 'contracts', id: item.decision.player });
+    },
     onFreeDone: () => {
+      const short = shortOf(latest.current, latest.current.human!.club);
+      if (short > 0) {
+        // "Sign n more": the step that is missing, with Auto-fill to do it for you.
+        confirm.ask(
+          {
+            title: `Sign ${short} more ${short === 1 ? 'player' : 'players'}`,
+            body: `You have ${SQUAD - short} of ${SQUAD}. Sign them yourself, or let Auto-fill sign the best free agents you can afford.`,
+            confirm: 'Auto-fill',
+            cancel: 'Choose myself',
+          },
+          () => commitDeal(autoFill(latest.current)),
+        );
+        return;
+      }
       setBusy({ title: 'The other clubs sign their free agents', progress: null });
       // Let the screen show the progress box before the work starts.
       window.setTimeout(() => {
@@ -188,6 +213,12 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
   };
 
   const onContinue = () => {
+    // A decision waits: Continue is "Respond" and takes you to it (GAME_FLOW §3.3).
+    if (openDecisions(latest.current).length) {
+      if (view.kind === 'home') window.dispatchEvent(new Event(RESPOND_EVENT));
+      else go({ kind: 'home' });
+      return;
+    }
     const step = stepView(latest.current);
     if (step) {
       if (view.kind !== step.kind) go(step);
@@ -270,7 +301,7 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
 
   if (view.kind === 'moment') {
     if (!playOf(world).moment) return <Redirect to={toHome} />;
-    return (
+    return provide(
       <>
         <MomentScreen
           w={world}
@@ -314,7 +345,7 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
       k.stop = playToNextStop(k.s);
       redraw((n) => n + 1);
     };
-    return (
+    return provide(
       <>
         <KeyMomentsScreen
           key={`${k.game.id}-${k.s.quarter}-${k.stop.kind}`}
@@ -348,7 +379,7 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
     if (view.kind === 'result') {
       const f = finished.current;
       if (!f) return <Redirect to={toHome} />;
-      return (
+      return provide(
         <>
           <ResultScreen match={{ s: f.state }} crumbs={crumbs} onLeave={toHome} onContinue={toHome} />
           {busyBox}
@@ -360,7 +391,7 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
       if (!l) return <Redirect to={toHome} />;
       const g = l.game;
       const mode: SeasonPlay['mode'] = l.from ? 'keyMoments' : 'watch';
-      return (
+      return provide(
         <>
           <MatchScreen
             key={g.id}
@@ -426,7 +457,7 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
         go({ kind: 'match' }, true);
       }
     };
-    return (
+    return provide(
       <>
         <PrepScreen
           key={g.id}
@@ -471,7 +502,7 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
       go({ kind: 'contracts' }, true);
       setBusy(null);
     };
-    return (
+    return provide(
       <>
         <SeasonReview w={world} crumbs={crumbs} onLeave={back} onNext={() => void next()} />
         {busyBox}
@@ -480,9 +511,11 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
   }
 
   // The offseason's screens only while that step is on (a reload or an old address goes Home).
-  if ((view.kind === 'contracts' || view.kind === 'freeagents') && stepView(world)?.kind !== view.kind) return <Redirect to={toHome} />;
+  // The free agents only while that step is on; the contract screen opens any time for one of your players (WORLD_SPEC §7.0).
+  if (view.kind === 'freeagents' && stepView(world)?.kind !== 'freeagents') return <Redirect to={toHome} />;
+  if (view.kind === 'contracts' && !view.id && stepView(world)?.kind !== 'contracts') return <Redirect to={toHome} />;
 
-  return (
+  return provide(
     <>
       <CareerShell world={world} slot={slot} view={view} actions={{ onContinue, onSim, onPlan, onPrepare: () => go({ kind: 'prep' }), onMenu: () => void onMenu(), busy: !!busy, deals }} />
       {confirm.dialog}

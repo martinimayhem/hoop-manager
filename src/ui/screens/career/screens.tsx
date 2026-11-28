@@ -1,14 +1,17 @@
 // The career's W1 screens (GAME_FLOW §6, slice brief W1 §6): Squad, the player page, Competitions (and
 // each competition's table), and the club page (your Club screen, or any other club, read-only).
 
+import { contractEndText, releaseCost } from '../../../game/season/contracts';
+import { useConfirm } from '../../components/Confirm';
+import { ClubLink, CompLink } from './links';
 import { Info } from 'lucide-react';
 import { useState } from 'react';
-import { ATTRIBUTE_GROUPS, DEFAULT_SCOUT_ACCURACY, scoutAttr } from '../../../game/scouting';
+import { ATTRIBUTE_GROUPS } from '../../../game/scouting';
 import { money } from '../../../game/world/money';
 import { EUROPE_COUNTRIES } from '../../../game/world/places';
 import { ageOf, clubById, competitionById, competitionsOf, leagueOf, ordinal, standings, strength, whereIs } from '../../../game/world/query';
 import { REGION_NAME, type Competition, type World, type WorldClub } from '../../../game/world/types';
-import { Badge, cameThrough, contractEnd, country, isMine, MoraleFace, CareerPortrait, Stars, playerStars, mid, overallRange, PayrollBar, potentialRange, ratingTone, showRange, useFitRows, Pager } from './parts';
+import { attrRange, Badge, cameThrough, country, isMine, MoraleFace, CareerPortrait, Stars, playerStars, mid, overallRange, PayrollBar, potentialRange, ratingTone, showRange, useFitRows, Pager } from './parts';
 import { SquadControls, SquadTable, TAB_NOTE, useSquadView, type SquadTab } from './SquadView';
 import type { CareerView as View } from '../../nav';
 import { SeasonTable } from './season';
@@ -42,7 +45,7 @@ export function SquadScreen({ w, club, nav }: { w: World; club: WorldClub; nav: 
         <h1 title={TAB_NOTE[tab]}>Squad</h1>
         <SquadControls club={club} tab={tab} onTab={setTab} view={view} onView={setView} />
       </div>
-      <SquadTable w={w} club={club} tab={tab} view={view} onPlayer={(id) => nav.go({ kind: 'player', id })} />
+      <SquadTable w={w} club={club} tab={tab} view={view} onContract={(id) => nav.go({ kind: 'contracts', id })} />
     </div>
   );
 }
@@ -76,7 +79,8 @@ const PERSONALITY: [keyof World['players'][string]['personality'], string][] = [
 ];
 
 /** The player page, compact: everything fits a desktop screen without scrolling. */
-export function PlayerPage({ w, id, nav }: { w: World; id: string; nav: Nav }) {
+export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; nav: Nav; onRelease?: (id: string) => void }) {
+  const confirm = useConfirm();
   const wp = w.players[id];
   if (!wp) return <div className="cr-page">Player not found.</div>;
   const mine = isMine(w, wp);
@@ -93,7 +97,7 @@ export function PlayerPage({ w, id, nav }: { w: World; id: string; nav: Nav }) {
         <span className="cr-label">{g.label}</span>
         {g.attrs.map((a) => {
           const v = wp.p.attrs[a.key];
-          const s = mine ? { lo: v, hi: v } : scoutAttr(wp.p, a.key, wp.reputation, DEFAULT_SCOUT_ACCURACY);
+          const s = mine ? { lo: v, hi: v } : attrRange(w, wp, a.key);
           return <AttrRow key={a.key} label={a.label} lo={s.lo} hi={s.hi} />;
         })}
       </div>
@@ -117,9 +121,9 @@ export function PlayerPage({ w, id, nav }: { w: World; id: string; nav: Nav }) {
               <MoraleFace m={wp.morale} size={18} label />
             </span>
             {club ? (
-              <button className="cr-chip link" onClick={() => nav.go({ kind: 'club', id: club.id })}>
+              <ClubLink id={club.id} look="card" className="cr-chip link">
                 {whereIs(w, wp)}
-              </button>
+              </ClubLink>
             ) : (
               <span className="cr-chip">{whereIs(w, wp)}</span>
             )}
@@ -168,16 +172,50 @@ export function PlayerPage({ w, id, nav }: { w: World; id: string; nav: Nav }) {
         </section>
 
         <section className="cr-card">
-          <h2>Contract</h2>
+          <div className="cr-row-head cr-contract-head">
+            <h2>Contract</h2>
+                {mine && wp.status === 'club' && (
+                  <span className="cr-contract-actions">
+                    <button className="cr-chip link" onClick={() => nav.go({ kind: 'contracts', id: wp.p.id })}>
+                      Offer new contract
+                    </button>
+                    {onRelease && (
+                      <button
+                        className="cr-chip link danger"
+                        onClick={() => {
+                          const cost = releaseCost(w, wp);
+                          const sys = cap ? 'cap' : 'wage budget';
+                          confirm.ask(
+                            {
+                              title: `Release ${wp.p.name}?`,
+                              body:
+                                cost.seasons > 0
+                                  ? `He becomes a free agent. His wage of ${money(cost.perSeason)} keeps counting against your ${sys} until his contract would have ended: ${cost.seasons === 1 ? 'this season' : `this season and ${cost.seasons - 1} more (to ${cost.to + 1})`}, ${money(cost.total)} in all.`
+                                  : 'He becomes a free agent. His contract has run out, so it costs nothing.',
+                              confirm: 'Release him',
+                              cancel: 'Keep him',
+                              danger: true,
+                            },
+                            () => {
+                              onRelease(wp.p.id);
+                              nav.go({ kind: 'squad' });
+                            },
+                          );
+                        }}
+                      >
+                        Release
+                      </button>
+                    )}
+                  </span>
+                )}
+          </div>
           <dl className="cr-facts">
             {k && club ? (
               <>
                 <dt>Wage</dt>
                 <dd>{money(k.wage)} a year</dd>
-                <dt>Until</dt>
-                <dd>
-                  Summer {contractEnd(w, k.years)} · {k.years} {k.years === 1 ? 'season' : 'seasons'} left
-                </dd>
+                <dt>Term</dt>
+                <dd>{contractEndText(w, k.years)}</dd>
                 {cap ? (
                   <>
                     <dt>Type</dt>
@@ -199,6 +237,7 @@ export function PlayerPage({ w, id, nav }: { w: World; id: string; nav: Nav }) {
               </>
             )}
           </dl>
+          {confirm.dialog}
           <h2>Background</h2>
           <dl className="cr-facts">
             <dt>Born</dt>
@@ -221,15 +260,15 @@ export function PlayerPage({ w, id, nav }: { w: World; id: string; nav: Nav }) {
 export function CompetitionsScreen({ w, nav }: { w: World; nav: Nav }) {
   const mine = w.human ? new Set(competitionsOf(w, w.human.club).map((c) => c.id)) : new Set<string>();
   const link = (c: Competition, label = c.name) => (
-    <button key={c.id} className={`cr-comp ${mine.has(c.id) ? 'mine' : ''}`} onClick={() => nav.go({ kind: 'competition', id: c.id })}>
+    <CompLink key={c.id} id={c.id} look="card" className={`cr-comp ${mine.has(c.id) ? 'mine' : ''}`}>
       {label}
       <small>{c.clubs.length}</small>
-    </button>
+    </CompLink>
   );
   const cupLink = (id: string, label: string) => (
-    <button key={id} className={`cr-comp cup ${w.human && cupsOf(w).find((c) => c.id === id)?.clubs.includes(w.human.club) ? 'mine' : ''}`} onClick={() => nav.go({ kind: 'cup', id })}>
+    <CompLink key={id} id={id} look="card" className={`cr-comp cup ${w.human && cupsOf(w).find((c) => c.id === id)?.clubs.includes(w.human.club) ? 'mine' : ''}`}>
       {label}
-    </button>
+    </CompLink>
   );
   const america = w.competitions.filter((c) => c.region === 'america');
   const bigEurope = w.competitions.find((c) => c.kind === 'bigLeague' && c.region === 'europe')!;
@@ -278,10 +317,10 @@ export function CompetitionTable({ w, id, nav }: { w: World; id: string; nav: Na
   const comp = competitionById(w, id);
   if (!comp) return <div className="cr-page">Not found.</div>;
   // From the season's first day the table counts (slice W2a); a W1 world without a season is in name order.
-  return w.play ? <SeasonTable w={w} comp={comp} nav={nav} /> : <CompetitionRows w={w} comp={comp} all={standings(w, comp)} nav={nav} />;
+  return w.play ? <SeasonTable w={w} comp={comp} nav={nav} /> : <CompetitionRows w={w} comp={comp} all={standings(w, comp)} />;
 }
 
-function CompetitionRows({ w, comp, all, nav }: { w: World; comp: Competition; all: ReturnType<typeof standings>; nav: Nav }) {
+function CompetitionRows({ w, comp, all }: { w: World; comp: Competition; all: ReturnType<typeof standings> }) {
   const fit = useFitRows(all.length, '.cr-table tbody tr', comp.id);
   const rows = all.slice(fit.from, fit.to);
   const europe = comp.kind === 'bigLeague' && comp.region === 'europe';
@@ -316,10 +355,10 @@ function CompetitionRows({ w, comp, all, nav }: { w: World; comp: Competition; a
                 <tr key={c.id} className={me ? 'me' : ''}>
                   <td className="muted">{fit.from + i + 1}</td>
                   <td className="left">
-                    <button className="cr-name with-badge" onClick={() => nav.go({ kind: 'club', id: c.id })}>
+                    <ClubLink id={c.id} look="name" className="with-badge">
                       <Badge club={c} size={22} />
                       {c.name}
-                    </button>
+                    </ClubLink>
                     {me && <span className="cr-tag accent">You</span>}
                   </td>
                   <td>{row.w}</td>
@@ -338,7 +377,7 @@ function CompetitionRows({ w, comp, all, nav }: { w: World; comp: Competition; a
 // ---------------------------------------------------------------------------
 
 /** The club's identity and money: the header, the payroll bar, facilities and squad facts. */
-function ClubInfo({ w, club, nav }: { w: World; club: WorldClub; nav: Nav }) {
+function ClubInfo({ w, club }: { w: World; club: WorldClub }) {
   const comps = competitionsOf(w, club.id);
   const f = club.facilities;
   const facts = squadFacts(w, club);
@@ -352,9 +391,7 @@ function ClubInfo({ w, club, nav }: { w: World; club: WorldClub; nav: Nav }) {
           </span>
           <div className="cr-chips">
             {comps.map((c) => (
-              <button key={c.id} className="cr-chip link" onClick={() => nav.go({ kind: 'competition', id: c.id })}>
-                {c.name}
-              </button>
+              <CompLink key={c.id} id={c.id} look="card" className="cr-chip link" />
             ))}
             {club.licence && <span className="cr-chip warn">{club.licence === 'licence' ? 'Big League licence' : 'Big League wildcard'}</span>}
           </div>
@@ -384,7 +421,7 @@ function ClubInfo({ w, club, nav }: { w: World; club: WorldClub; nav: Nav }) {
   );
 }
 
-export function ClubPage({ w, id, nav }: { w: World; id: string; nav: Nav }) {
+export function ClubPage({ w, id }: { w: World; id: string; nav: Nav }) {
   const club = clubById(w, id);
   const [tab, setTab] = useState<SquadTab>('first');
   const [view, setView] = useSquadView();
@@ -397,7 +434,7 @@ export function ClubPage({ w, id, nav }: { w: World; id: string; nav: Nav }) {
         <div className="cr-row-head start">
           <h1>Club · {club.name}</h1>
         </div>
-        <ClubInfo w={w} club={club} nav={nav} />
+        <ClubInfo w={w} club={club} />
       </div>
     );
   // Another club: one header row, then its squad (or its club information), so the whole squad fits.
@@ -413,7 +450,7 @@ export function ClubPage({ w, id, nav }: { w: World; id: string; nav: Nav }) {
           <Info size={18} aria-hidden="true" /> {info ? 'Squad' : 'Club'}
         </button>
       </div>
-      {info ? <ClubInfo w={w} club={club} nav={nav} /> : <SquadTable w={w} club={club} tab={tab} view={view} onPlayer={(pid) => nav.go({ kind: 'player', id: pid })} />}
+      {info ? <ClubInfo w={w} club={club} /> : <SquadTable w={w} club={club} tab={tab} view={view} />}
     </div>
   );
 }

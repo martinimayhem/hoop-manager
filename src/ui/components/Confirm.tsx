@@ -2,6 +2,7 @@
 // buttons. Escape cancels, Enter confirms. `danger` for something that cannot be undone (deleting a save).
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface ConfirmOptions {
   title: string;
@@ -36,7 +37,8 @@ export function useConfirm(): { ask: (o: ConfirmOptions, then: () => void, other
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  const dialog = open ? (
+  // On the page's own layer, so it looks the same wherever it is asked from (a card's styles never reach it).
+  const dialog = open ? createPortal(
     <div className="overlay confirm-overlay" onClick={close}>
       <div className="panel confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onClick={(e) => e.stopPropagation()}>
         <h3 id="confirm-title">{open.o.title}</h3>
@@ -48,7 +50,8 @@ export function useConfirm(): { ask: (o: ConfirmOptions, then: () => void, other
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   ) : null;
   return { ask: (o, then, otherwise) => setOpen({ o, then, otherwise }), dialog };
 }

@@ -13,7 +13,8 @@ import { compName, humanGameToday, isKey, placeIn, playOf, regularOver } from '.
 import { cupsOf, stillPlaying } from '../../../game/season/post';
 import { CupScreen, HistoryScreen } from './postseason';
 import { ContractsScreen, FreeAgentsScreen, type DealActions } from './contracts';
-import { offseasonOf, shortOf } from '../../../game/season/contracts';
+import { offseasonOf, openDecisions, shortOf } from '../../../game/season/contracts';
+import { ClubLink, CompLink } from './links';
 import { clubById, competitionById, competitionsOf, leagueOf, moneySummary } from '../../../game/world/query';
 import type { World } from '../../../game/world/types';
 import { TopBar, type Crumb } from '../../components/TopBar';
@@ -117,7 +118,9 @@ export function crumbsOf(w: World, slot: number, v: View): Crumb[] {
     case 'history':
       return [comps, { label: 'History', route: at(v) }];
     case 'contracts':
-      return [home, { label: 'Contracts', route: at(v) }];
+      return v.id
+        ? [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: w.players[v.id]?.p.name ?? '?', route: at({ kind: 'player', id: v.id }) }, { label: 'Contract', route: at(v) }]
+        : [home, { label: 'Contracts', route: at(v) }];
     case 'freeagents':
       return [home, { label: 'Free agents', route: at(v) }];
   }
@@ -161,7 +164,24 @@ export function CareerShell({ world, slot, view, actions }: { world: World; slot
   const canContinue = p.phase !== 'review';
   // Before the new season: Continue goes through the contract and free-agent screens; nothing to simulate yet.
   const off = offseasonOf(world);
-  const short = off?.step === 'free' && view.kind === 'freeagents' ? shortOf(world, mine.id) : 0;
+  const short = off?.step === 'free' ? shortOf(world, mine.id) : 0;
+  // One Continue (GAME_FLOW §6.1b rule 10): on a Continue-stop screen it is that screen's next step, with its label.
+  const decisions = openDecisions(world).length > 0;
+  const label = decisions
+    ? 'Respond'
+    : today
+      ? 'Game day'
+      : off?.step === 'contracts'
+        ? view.kind === 'contracts'
+          ? 'On to free agents'
+          : 'Contracts'
+        : off?.step === 'free'
+          ? view.kind === 'freeagents'
+            ? short > 0
+              ? `Sign ${short} more`
+              : 'On to the season'
+            : 'Free agents'
+          : 'Continue';
   const [ahead, setAhead] = useState(false);
   const playing = stillPlaying(world, p.games, p.ties, p.made);
   const choices: { mode: 'toKey' | 'toRegularEnd' | 'toEnd'; label: string; note: string }[] = [
@@ -180,8 +200,17 @@ export function CareerShell({ world, slot, view, actions }: { world: World; slot
             <div className="cr-top-club">
               <Badge club={mine} size={34} />
               <div>
-                <span className="cr-top-name">{mine.name}</span>
-                <span className="cr-top-comps">{comps.map((c) => `${c.name} ${placeIn(world, c.id, mine.id)}`).join(' · ')}</span>
+                <span className="cr-top-name">
+                  <ClubLink id={mine.id} />
+                </span>
+                <span className="cr-top-comps">
+                  {comps.map((c, i) => (
+                    <span key={c.id}>
+                      {i > 0 && ' · '}
+                      <CompLink id={c.id} /> {placeIn(world, c.id, mine.id)}
+                    </span>
+                  ))}
+                </span>
               </div>
             </div>
             <div className="cr-top-money">
@@ -194,14 +223,14 @@ export function CareerShell({ world, slot, view, actions }: { world: World; slot
             </div>
             {canContinue && (
               <>
-                {!off && (
+                {!off && !decisions && (
                   <button className="cr-sim-end" onClick={() => setAhead(true)} disabled={actions.busy} title="Simulate ahead" aria-label="Simulate ahead" aria-haspopup="dialog">
                     <FastForward size={18} aria-hidden="true" />
                     <span className="cr-sim-end-label">Simulate ahead</span>
                   </button>
                 )}
-                <button className="primary cr-continue-top" onClick={actions.onContinue} disabled={actions.busy || short > 0} title={short > 0 ? `Sign ${short} more players first` : undefined}>
-                  {today ? 'Game day' : short > 0 ? `Sign ${short} more` : 'Continue'} <NextIcon />
+                <button className="primary cr-continue-top" onClick={actions.onContinue} disabled={actions.busy}>
+                  {label} <NextIcon />
                 </button>
               </>
             )}
@@ -252,18 +281,18 @@ export function CareerShell({ world, slot, view, actions }: { world: World; slot
         </nav>
 
         <main className="cr-main">
-          {view.kind === 'home' && <HomeScreen w={world} nav={nav} onPrepare={actions.onPrepare} />}
+          {view.kind === 'home' && <HomeScreen w={world} nav={nav} onPrepare={actions.onPrepare} onDecision={actions.deals.onDecision} />}
           {view.kind === 'squad' && <SquadScreen w={world} club={mine} nav={nav} />}
           {view.kind === 'tactics' && <TacticsScreen w={world} onPlan={actions.onPlan} />}
           {view.kind === 'schedule' && <ScheduleScreen w={world} nav={nav} />}
-          {view.kind === 'player' && <PlayerPage key={view.id} w={world} id={view.id} nav={nav} />}
+          {view.kind === 'player' && <PlayerPage key={view.id} w={world} id={view.id} nav={nav} onRelease={actions.deals.onRelease} />}
           {view.kind === 'competitions' && <CompetitionsScreen w={world} nav={nav} />}
           {view.kind === 'competition' && <CompetitionTable key={view.id} w={world} id={view.id} nav={nav} />}
           {view.kind === 'club' && <ClubPage key={view.id} w={world} id={view.id} nav={nav} />}
           {view.kind === 'game' && <GameScreen key={view.id} w={world} id={view.id} nav={nav} />}
           {view.kind === 'cup' && <CupScreen key={view.id} w={world} id={view.id} nav={nav} />}
           {view.kind === 'history' && <HistoryScreen w={world} nav={nav} />}
-          {view.kind === 'contracts' && <ContractsScreen w={world} nav={nav} actions={actions.deals} />}
+          {view.kind === 'contracts' && <ContractsScreen key={view.id ?? 'step'} w={world} nav={nav} actions={actions.deals} focus={view.id} />}
           {view.kind === 'freeagents' && <FreeAgentsScreen w={world} nav={nav} actions={actions.deals} />}
         </main>
       </div>

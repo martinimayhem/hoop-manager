@@ -30,7 +30,7 @@ export type CareerView =
   | { kind: 'cup'; id: string }
   | { kind: 'history' }
   /** Before the new season (WORLD_SPEC §7.0): your expiring contracts, then the free agents. */
-  | { kind: 'contracts' }
+  | { kind: 'contracts'; id?: string }
   | { kind: 'freeagents' };
 
 const CAREER_KINDS = ['home', 'squad', 'tactics', 'schedule', 'competitions', 'prep', 'match', 'result', 'review', 'moment', 'keymoments', 'history', 'contracts', 'freeagents'] as const;
@@ -62,7 +62,10 @@ export function toPath(r: Route): string {
       return '/career/new';
     case 'career': {
       const v = r.view;
-      const tail = v.kind === 'player' || v.kind === 'competition' || v.kind === 'club' || v.kind === 'game' || v.kind === 'cup' ? `${v.kind}/${encodeURIComponent(v.id)}` : v.kind;
+      const tail =
+        v.kind === 'player' || v.kind === 'competition' || v.kind === 'club' || v.kind === 'game' || v.kind === 'cup' || (v.kind === 'contracts' && v.id)
+          ? `${v.kind}/${encodeURIComponent(v.id!)}`
+          : v.kind;
       return `/career/${r.slot}/${tail}`;
     }
   }
@@ -84,7 +87,7 @@ export function fromPath(path: string): Route {
     const id = p[3];
     const simple = CAREER_KINDS.find((k) => k === kind);
     const view: CareerView =
-      (kind === 'player' || kind === 'competition' || kind === 'club' || kind === 'game' || kind === 'cup') && id ? { kind, id } : simple ? { kind: simple } : { kind: 'home' };
+      (kind === 'player' || kind === 'competition' || kind === 'club' || kind === 'game' || kind === 'cup' || kind === 'contracts') && id ? { kind, id } : simple ? { kind: simple } : { kind: 'home' };
     return { s: 'career', slot: slot(p[1])!, view };
   }
   return { s: 'menu' };

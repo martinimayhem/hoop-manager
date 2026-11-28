@@ -3,14 +3,16 @@
 // sorts; other clubs' players show scout ranges; potential is always a range. A name opens the
 // player page. The chosen view is remembered on this device. Every view fits 768 px.
 
+import { FileSignature } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { ATTRIBUTE_GROUPS, DEFAULT_SCOUT_ACCURACY, scoutAttr, type AttrKey, type Range } from '../../../game/scouting';
+import { ATTRIBUTE_GROUPS, type AttrKey, type Range } from '../../../game/scouting';
 import { money } from '../../../game/world/money';
 import { academy, ageOf, devSquad, squad } from '../../../game/world/query';
 import { MORALES, type World, type WorldClub, type WorldPlayer } from '../../../game/world/types';
 import { useSort, type SortValue } from '../../components/sortable';
-import { cameThrough, CareerPortrait, code3, contractEnd, country, isMine, mid, MoraleFace, MoraleLegend, overallRange, playerStars, potentialRange, ratingTone, Stars, useFitRows, Pager, type StarKind } from './parts';
+import { attrRange, cameThrough, CareerPortrait, code3, contractEndShort, country, isMine, mid, MoraleFace, MoraleLegend, overallRange, playerStars, potentialRange, ratingTone, Stars, useFitRows, Pager, type StarKind } from './parts';
 import { starScale } from '../../../game/world/query';
+import { PlayerLink } from './links';
 import { seasonLine, type SeasonLine } from '../../../game/season/play';
 
 /** Season numbers per game, and shooting percentages (GAME_FLOW §6.4: the Season stats view). */
@@ -113,10 +115,6 @@ export function playersOn(w: World, club: WorldClub, tab: SquadTab): WorldPlayer
 const SHORT: Record<AttrKey, string> = { speed: 'SPD', stamina: 'STA', shooting: 'MID', three: '3PT', freeThrow: 'FT', layup: 'LAY', dunk: 'DNK', passing: 'PAS', dribbling: 'DRI', rebounding: 'REB', tactics: 'IQ' };
 const ATTRS = ATTRIBUTE_GROUPS.flatMap((g) => g.attrs);
 
-function attrRange(w: World, wp: WorldPlayer, key: AttrKey): Range {
-  if (isMine(w, wp)) return { lo: wp.p.attrs[key], hi: wp.p.attrs[key] };
-  return scoutAttr(wp.p, key, wp.reputation, DEFAULT_SCOUT_ACCURACY);
-}
 
 /** A rating cell: the number (or range) in its colour. On a tablet the Attributes view stacks a range: low, then –high. */
 function RangeNum({ r }: { r: Range }) {
@@ -134,7 +132,7 @@ function RangeNum({ r }: { r: Range }) {
   );
 }
 
-export function SquadTable({ w, club, tab, view, onPlayer }: { w: World; club: WorldClub; tab: SquadTab; view: SquadViewId; onPlayer: (id: string) => void }) {
+export function SquadTable({ w, club, tab, view, onContract }: { w: World; club: WorldClub; tab: SquadTab; view: SquadViewId; /** Your first team: a row action that opens contract talks (WORLD_SPEC §7.0). */ onContract?: (id: string) => void }) {
   const cap = club.moneySystem === 'cap';
   const { sorted, th, sortButton } = useSort<WorldPlayer>((wp, key): SortValue => {
     if (key.startsWith('a:')) return mid(attrRange(w, wp, key.slice(2) as AttrKey));
@@ -182,9 +180,12 @@ export function SquadTable({ w, club, tab, view, onPlayer }: { w: World; club: W
   const rows = all.slice(fit.from, fit.to);
   const name = (wp: WorldPlayer) => (
     <td className="left cr-player-cell">
-      <button className="cr-name" onClick={() => onPlayer(wp.p.id)}>
-        {wp.p.name}
-      </button>
+      <PlayerLink id={wp.p.id} look="name" />
+      {onContract && wp.status === 'club' && (
+        <button className="cr-row-action" onClick={() => onContract(wp.p.id)} aria-label={`Offer ${wp.p.name} a new contract`} title="Offer new contract">
+          <FileSignature size={16} aria-hidden="true" />
+        </button>
+      )}
       {wp.contract?.rookie && <span className="cr-tag">Rookie</span>}
     </td>
   );
@@ -227,7 +228,7 @@ export function SquadTable({ w, club, tab, view, onPlayer }: { w: World; club: W
         {th('morale', 'Mor.', { tip: 'Morale' })}
         {th('end', 'Ends', { tip: 'The summer the contract ends' })}
         {th('wage', 'Wage', { tip: 'Per season' })}
-        {cap ? th('last', 'Yrs left', { tip: 'Years left on the contract' }) : th('last', 'Buyout', { tip: 'The fee another club pays to release him' })}
+        {cap ? th('last', 'Yrs', { tip: 'Years left on the contract' }) : th('last', 'Buyout', { tip: 'The fee another club pays to release him' })}
       </>
     );
     body = (wp) => {
@@ -244,7 +245,7 @@ export function SquadTable({ w, club, tab, view, onPlayer }: { w: World; club: W
           <td className="cr-face-cell">
             <MoraleFace m={wp.morale} />
           </td>
-          <td className="muted">{k ? contractEnd(w, k.years) : '—'}</td>
+          <td className="muted">{k ? contractEndShort(w, k.years, !cap) : '—'}</td>
           <td>{k ? money(k.wage) : '—'}</td>
           <td className="muted">{k ? (cap ? k.years : money(k.buyout ?? 0)) : '—'}</td>
         </>

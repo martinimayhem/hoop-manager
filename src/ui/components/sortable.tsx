@@ -85,6 +85,7 @@ export function useSort<T>(value: (row: T, key: string) => SortValue, initial: S
         className={cls}
         style={o.width ? { width: o.width } : undefined}
         title={o.tip ? `${o.tip}. Click to sort.` : 'Click to sort.'}
+        aria-sort={sort.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none'}
         onClick={() => click(key, !!o.left)}
       >
         {label}

@@ -2,6 +2,8 @@
 // competition tables that now count, and the season review. Within the screen rules: nothing scrolls
 // (long lists are paged), 14 px, Back in the top bar.
 
+import { ClubLink, CompLink, LinkedText, PlayerLink } from './links';
+import { openDecisions } from '../../../game/season/contracts';
 import { useEffect, useRef, useState } from 'react';
 import type { GamePlan } from '../../../engine/types';
 import { longDate, monthOf, shortDate } from '../../../game/season/calendar';
@@ -71,7 +73,10 @@ function ResultTag({ won, result }: { won: boolean | null; result: { us: number;
 // ---------------------------------------------------------------------------
 // Home
 
-export function HomeScreen({ w, nav, onPrepare }: { w: World; nav: Nav; onPrepare: () => void }) {
+/** Continue's "Respond" while you are on Home: the inbox shows and marks the message that waits. */
+export const RESPOND_EVENT = 'hm-respond';
+
+export function HomeScreen({ w, nav, onPrepare, onDecision }: { w: World; nav: Nav; onPrepare: () => void; onDecision?: (index: number, answer: 'talk' | 'refuse') => void }) {
   const p = playOf(w);
   const me = clubById(w, w.human!.club)!;
   const next = nextHumanGame(w);
@@ -80,10 +85,22 @@ export function HomeScreen({ w, nav, onPrepare }: { w: World; nav: Nav; onPrepar
   // The last five; three on a touch screen, whose 44 px rows leave the inbox room.
   const last = played.slice(useMedia('(pointer: coarse)') ? -3 : -5).reverse();
   const comps = competitionsOf(w, me.id);
-  const inbox = [...p.inbox].reverse();
+  // Newest first, with messages that still need your answer on top (they block Continue: GAME_FLOW §3.3).
+  const inbox = p.inbox.map((m, index) => ({ m, index })).reverse();
+  inbox.sort((a, b) => Number(!!b.m.decision && !b.m.decision.done) - Number(!!a.m.decision && !a.m.decision.done));
   // Inbox messages can be long: it pages down to one at a time if it must.
   const inboxBox = useRef<HTMLDivElement>(null);
   const fit = useFitRows(inbox.length, '.cr-inbox li', p.inbox.length, inboxBox, 1);
+  // "Respond" on Home: back to the first page, the decision marked (CareerApp sends the event).
+  const [respond, setRespond] = useState(0);
+  useEffect(() => {
+    const on = () => {
+      fit.setPage(0);
+      setRespond((n) => n + 1);
+    };
+    window.addEventListener(RESPOND_EVENT, on);
+    return () => window.removeEventListener(RESPOND_EVENT, on);
+  }, [fit.setPage]);
   return (
     <div className="cr-page cr-page-fill">
       <div className="cr-row-head">
@@ -100,9 +117,8 @@ export function HomeScreen({ w, nav, onPrepare }: { w: World; nav: Nav; onPrepar
                   ? 'Some of your players’ contracts have run out: offer each a new deal or let him go. Then you sign free agents, before the other clubs.'
                   : 'Sign free agents: you go first, then the other clubs. You need 13 players to start the season.'}
               </span>
-              <button className="primary cr-start" onClick={() => nav.go({ kind: p.offseason!.step === 'contracts' ? 'contracts' : 'freeagents' })}>
-                {p.offseason.step === 'contracts' ? 'Contracts' : 'Free agents'} <NextIcon />
-              </button>
+              {/* One Continue (GAME_FLOW §6.1b rule 10): the top bar's takes you there, after any decision. */}
+              <span className="cr-sub">Continue (top right) takes you there{openDecisions(w).length ? ', once you have answered your inbox' : ''}.</span>
             </section>
           ) : (
           <section className="cr-card cr-next">
@@ -115,18 +131,20 @@ export function HomeScreen({ w, nav, onPrepare }: { w: World; nav: Nav; onPrepar
                     <div className="cr-next-teams">
                       <div className="cr-next-team">
                         <Badge club={me} size={44} />
-                        <b>{me.name}</b>
+                        <b>
+                          <ClubLink id={me.id} />
+                        </b>
                         <span className="cr-sub">{recordIn(w, next, me.id)}</span>
                       </div>
                       <span className="cr-next-vs">{s.home ? 'v' : 'at'}</span>
-                      <button className="cr-next-team link" onClick={() => nav.go({ kind: 'club', id: s.opp.id })}>
+                      <ClubLink id={s.opp.id} look="card" className="cr-next-team link">
                         <Badge club={s.opp} size={44} />
                         <b>{s.opp.name}</b>
                         <span className="cr-sub">{recordIn(w, next, s.opp.id)}</span>
-                      </button>
+                      </ClubLink>
                     </div>
                     <span className="cr-next-when">
-                      {longDate(w.season, next.day)} · {compName(w, next.comp)}
+                      {longDate(w.season, next.day)} · <CompLink id={next.comp} name={compName(w, next.comp)} />
                       {next.label ? `, ${next.label.toLowerCase()}` : ''} · {s.home ? 'home' : 'away'} {isKey(w, next) && <KeyTag />}
                     </span>
                     {today && (
@@ -162,7 +180,7 @@ export function HomeScreen({ w, nav, onPrepare }: { w: World; nav: Nav; onPrepar
                       <tr key={g.id}>
                         <td className="left muted">{shortDate(w.season, g.day)}</td>
                         <td className="left">
-                          {s.home ? 'v' : 'at'} {s.opp.name}
+                          {s.home ? 'v' : 'at'} <ClubLink id={s.opp.id} />
                         </td>
                         <td>
                           <button className="cr-name" onClick={() => nav.go({ kind: 'game', id: String(g.id) })}>
@@ -192,18 +210,39 @@ export function HomeScreen({ w, nav, onPrepare }: { w: World; nav: Nav; onPrepar
           <div className="cr-inbox-box" ref={inboxBox}>
           {inbox.length ? (
             <ul className="cr-inbox">
-              {inbox.slice(fit.from, fit.to).map((m, i) => (
-                <li key={`${m.day}-${i}-${m.kind}`}>
-                  <span className="cr-label">{m.day >= 0 ? shortDate(w.season, m.day) : 'Before the season'}</span>
-                  {m.game !== undefined ? (
-                    <button className="cr-name" onClick={() => nav.go({ kind: 'game', id: String(m.game) })}>
-                      {m.text}
-                    </button>
-                  ) : (
-                    <span>{m.text}</span>
-                  )}
-                </li>
-              ))}
+              {inbox.slice(fit.from, fit.to).map(({ m, index }) => {
+                const d = m.decision;
+                return (
+                  <li key={`${m.day}-${index}-${m.kind}`} className={d && !d.done ? `decision ${respond % 2 ? 'ask' : respond ? 'ask-again' : ''}` : ''}>
+                    <span className="cr-label">
+                      {m.day >= 0 ? shortDate(w.season, m.day) : 'Before the season'}
+                      {d && !d.done && <span className="cr-tag warn">Decision</span>}
+                    </span>
+                    <span className="cr-inbox-text" title={m.text}>
+                      <LinkedText text={m.text} players={[...me.roster, ...(d ? [d.player] : [])]} />
+                      {m.game !== undefined && (
+                        <>
+                          {' '}
+                          <button className="cr-link cr-box-link" onClick={() => nav.go({ kind: 'game', id: String(m.game) })}>
+                            Box score
+                          </button>
+                        </>
+                      )}
+                    </span>
+                    {d && !d.done && onDecision && (
+                      <span className="cr-inbox-actions">
+                        <button className="cr-chip link" onClick={() => onDecision(index, 'refuse')}>
+                          Refuse
+                        </button>
+                        <button className="primary" onClick={() => onDecision(index, 'talk')}>
+                          Open talks <NextIcon />
+                        </button>
+                      </span>
+                    )}
+                    {d?.done && <span className="cr-sub">{d.done === 'talk' ? 'You opened talks.' : 'You refused.'}</span>}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <span className="cr-sub">Nothing yet. Press Continue to start the season.</span>
@@ -254,7 +293,9 @@ function HomeTables({ w, comps, me, nav }: { w: World; comps: Competition[]; me:
             ))}
           </div>
         ) : (
-          <h2>{comp.name}</h2>
+          <h2>
+            <CompLink id={comp.id} />
+          </h2>
         )}
         {hasPost && (
           <div className="cr-tabs" role="radiogroup" aria-label="Playoffs or table">
@@ -288,10 +329,10 @@ function HomeTables({ w, comps, me, nav }: { w: World; comps: Competition[]; me:
                 <tr key={r.club} className={r.club === me.id ? 'me' : ''}>
                   <td className="muted">{fit.from + k + 1}</td>
                   <td className="left">
-                    <button className="cr-name with-badge" onClick={() => nav.go({ kind: 'club', id: club.id })}>
+                    <ClubLink id={club.id} look="name" className="with-badge">
                       <Badge club={club} size={20} />
                       <span className="cr-ellipsis">{club.name}</span>
-                    </button>
+                    </ClubLink>
                   </td>
                   <td>{r.won}</td>
                   <td>{r.lost}</td>
@@ -396,15 +437,15 @@ export function ScheduleScreen({ w, nav }: { w: World; nav: Nav }) {
                 <tr key={g.id} className={today ? 'me' : ''}>
                   <td className="left">{shortDate(w.season, g.day)}</td>
                   <td className="left muted wrap">
-                    {compName(w, g.comp)}
+                    <CompLink id={g.comp} name={compName(w, g.comp)} />
                     {g.label ? `, ${g.label.toLowerCase()}` : ''} {!g.score && isKey(w, g) && <KeyTag />}
                   </td>
                   <td className="left">{s.home ? 'Home' : 'Away'}</td>
                   <td className="left">
-                    <button className="cr-name with-badge" onClick={() => nav.go({ kind: 'club', id: s.opp.id })}>
+                    <ClubLink id={s.opp.id} look="name" className="with-badge">
                       <Badge club={s.opp} size={20} />
                       {s.opp.name}
-                    </button>
+                    </ClubLink>
                   </td>
                   <td className="left">
                     {g.score ? (
@@ -454,12 +495,12 @@ export function SeasonTable({ w, comp, nav }: { w: World; comp: Competition; nav
           ))}
         </div>
       </div>
-      {tab === 'table' ? <TableRows w={w} comp={comp} nav={nav} /> : tab === 'results' ? <Results w={w} comp={comp} nav={nav} /> : <Bracket w={w} comp={comp.id} nav={nav} />}
+      {tab === 'table' ? <TableRows w={w} comp={comp} /> : tab === 'results' ? <Results w={w} comp={comp} nav={nav} /> : <Bracket w={w} comp={comp.id} nav={nav} />}
     </div>
   );
 }
 
-function TableRows({ w, comp, nav }: { w: World; comp: Competition; nav: Nav }) {
+function TableRows({ w, comp }: { w: World; comp: Competition }) {
   const all = table(w, comp.id);
   const fit = useFitRows(all.length, '.cr-table tbody tr', comp.id);
   const europe = comp.kind === 'bigLeague' && comp.region === 'europe';
@@ -488,10 +529,10 @@ function TableRows({ w, comp, nav }: { w: World; comp: Competition; nav: Nav }) 
                 <tr key={c.id} className={me ? 'me' : ''}>
                   <td className="muted">{fit.from + i + 1}</td>
                   <td className="left">
-                    <button className="cr-name with-badge" onClick={() => nav.go({ kind: 'club', id: c.id })}>
+                    <ClubLink id={c.id} look="name" className="with-badge">
                       <Badge club={c} size={22} />
                       {c.name}
-                    </button>
+                    </ClubLink>
                     {me && <span className="cr-tag accent">You</span>}
                     {europe && c.licence === 'wildcard' && <span className="cr-tag warn">Wildcard</span>}
                   </td>
@@ -566,10 +607,10 @@ function Results({ w, comp, nav }: { w: World; comp: Competition; nav: Nav }) {
               return (
                 <tr key={g.id} className={mine ? 'me' : ''}>
                   <td className="left">
-                    <button className="cr-name with-badge" onClick={() => nav.go({ kind: 'club', id: h.id })}>
+                    <ClubLink id={h.id} look="name" className="with-badge">
                       <Badge club={h} size={20} />
                       {h.name}
-                    </button>
+                    </ClubLink>
                   </td>
                   <td>
                     {g.score ? (
@@ -584,10 +625,10 @@ function Results({ w, comp, nav }: { w: World; comp: Competition; nav: Nav }) {
                     )}
                   </td>
                   <td className="left">
-                    <button className="cr-name with-badge" onClick={() => nav.go({ kind: 'club', id: a.id })}>
+                    <ClubLink id={a.id} look="name" className="with-badge">
                       <Badge club={a} size={20} />
                       {a.name}
-                    </button>
+                    </ClubLink>
                   </td>
                 </tr>
               );
@@ -606,7 +647,7 @@ function Results({ w, comp, nav }: { w: World; comp: Competition; nav: Nav }) {
 // ---------------------------------------------------------------------------
 // A game's box score
 
-export function GameScreen({ w, id, nav }: { w: World; id: string; nav: Nav }) {
+export function GameScreen({ w, id }: { w: World; id: string; nav: Nav }) {
   const g = playOf(w).games[Number(id)];
   const [side, setSide] = useState<0 | 1>(() => (g && w.human && g.away === w.human.club ? 1 : 0));
   if (!g || !g.score) return <div className="cr-page">This game hasn't been played yet.</div>;
@@ -619,21 +660,21 @@ export function GameScreen({ w, id, nav }: { w: World; id: string; nav: Nav }) {
     <div className="cr-page">
       <div className="cr-row-head start cr-game-head">
         <h1 className="cr-game-title">
-          <button className="cr-name with-badge" onClick={() => nav.go({ kind: 'club', id: h.id })}>
+          <ClubLink id={h.id} look="name" className="with-badge">
             <Badge club={h} size={28} />
             {h.name}
-          </button>
+          </ClubLink>
           <span className="cr-game-score">
             {g.score[0]}–{g.score[1]}
             {g.ot ? ' OT' : ''}
           </span>
-          <button className="cr-name with-badge" onClick={() => nav.go({ kind: 'club', id: a.id })}>
+          <ClubLink id={a.id} look="name" className="with-badge">
             <Badge club={a} size={28} />
             {a.name}
-          </button>
+          </ClubLink>
         </h1>
         <span className="cr-sub">
-          {longDate(w.season, g.day)} · {compName(w, g.comp)}
+          {longDate(w.season, g.day)} · <CompLink id={g.comp} name={compName(w, g.comp)} />
         </span>
       </div>
       <div className="cr-row-head start">
@@ -651,7 +692,9 @@ export function GameScreen({ w, id, nav }: { w: World; id: string; nav: Nav }) {
             {teams.map((t, s) => (
               <tr key={s}>
                 <td className="left">
-                  <b>{t.abbr}</b>
+                  <b>
+                    <ClubLink id={s === 0 ? g.home : g.away} short />
+                  </b>
                 </td>
                 {Array.from({ length: periods }, (_, i) => (
                   <td key={i} className="muted">
@@ -674,7 +717,7 @@ export function GameScreen({ w, id, nav }: { w: World; id: string; nav: Nav }) {
         </div>
       </div>
       <div className="cr-card cr-box">
-        <TeamTable key={side} t={teams[side]} colour={TEAM_COLOURS[side]} side={side} head={false} />
+        <TeamTable key={side} t={teams[side]} colour={TEAM_COLOURS[side]} side={side} head={false} nameOf={(pl) => <PlayerLink id={pl.id} />} />
       </div>
     </div>
   );
