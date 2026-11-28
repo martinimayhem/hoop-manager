@@ -22,6 +22,7 @@ import {
   HARD_CEILING,
   MAX_CONTRACT,
   MIN_CONTRACT,
+  money,
   tidy,
 } from "../world/money";
 import { clubById } from "../world/query";
@@ -33,7 +34,7 @@ import type {
   WorldPlayer,
 } from "../world/types";
 import { BL_AMERICA, BL_EUROPE } from "./post";
-import type { SeasonArchive } from "./types";
+import type { InboxItem, SeasonArchive } from "./types";
 
 // ---------------------------------------------------------------------------
 // The numbers, in one place so they can be tuned (WORLD_SPEC §7.1, all "tune").
@@ -90,6 +91,15 @@ export const TUNING = {
   requireStanding: 0.65,
   requirePerYearOver30: 3,
   requireAmbition: 0.5,
+  /** You refused his request for a new deal: his interest in staying drops by this until he gets one. */
+  refusedPenalty: 10,
+  /** He asks for a new deal when his demand to stay is at least this × his wage, with this many seasons left. */
+  askRatio: 1.3,
+  askYearsLeft: 2,
+  /** "Only just signed": no talks for this many days after signing, unless he asked. */
+  justSignedDays: 365,
+  /** AI clubs extend their best this many in their last year, on the halfway day. */
+  aiExtendBest: 8,
   /** The league floor: standing − this − per year over 30. */
   floorBase: 55,
   floorPerYearOver30: 3,
@@ -131,7 +141,7 @@ export const INTEREST_LABEL: Record<Interest, string> = {
   keen: "Keen",
 };
 
-type Factor = keyof typeof TUNING.weights | "own";
+type Factor = keyof typeof TUNING.weights | "own" | "morale" | "loyalty" | "refused";
 
 export interface InterestView {
   band: Interest;
@@ -141,6 +151,8 @@ export interface InterestView {
   require: number;
   /** The factor that helped or hurt most, in a line: "wants to win". */
   reason: string;
+  /** The 2–3 factors that helped (good) or hurt most, as short lines: "home country", "few minutes (15.6 a game)". */
+  factors: { text: string; good: boolean }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -428,6 +440,7 @@ export function interest(
       score: 0,
       require: requirement(w, wp, relief),
       reason: FLOOR_REASON[f.level],
+      factors: [{ text: FLOOR_REASON[f.level], good: false }],
     };
   let role: number;
   if (own) {
@@ -462,9 +475,15 @@ export function interest(
     (weights[k] * (values[k] - m.typical[k])) / total,
   ]);
   if (own) {
-    const bonus = t.morale[wp.morale] + t.loyalty * wp.personality.loyalty;
-    score += bonus;
-    push.push(["own", bonus]);
+    const morale = t.morale[wp.morale];
+    const loyal = t.loyalty * wp.personality.loyalty;
+    // You refused his request for a new deal: −10 until he gets one (WORLD_SPEC §7.0).
+    const refused = wp.deal?.refused ? -t.refusedPenalty : 0;
+    score += morale + loyal + refused;
+    push.push(["own", morale + loyal]);
+    if (morale) push.push(["morale", morale]);
+    push.push(["loyalty", loyal]);
+    if (refused) push.push(["refused", refused]);
   }
   const require = requirement(w, wp, relief);
   const band: Interest =
@@ -476,15 +495,62 @@ export function interest(
           ? "interested"
           : "keen";
   const good = band === "keen" || band === "interested";
-  const pick = push.reduce((best, x) =>
+  // The reason: the factor that pushed most (own club: morale and loyalty together).
+  const main = push.filter(([k]) => k !== "morale" && k !== "loyalty" && k !== "refused");
+  const pick = main.reduce((best, x) =>
     good ? (x[1] > best[1] ? x : best) : x[1] < best[1] ? x : best,
   );
+  const lines = push
+    .filter(([k, v]) => k !== "own" && Math.abs(v) >= 0.5)
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+    .slice(0, 3)
+    .map(([k, v]) => ({ text: factorLine(k, v > 0, values, f.level, own, wp, w), good: v > 0 }));
   return {
     band,
     score,
     require,
-    reason: reasonFor(pick[0], good, band, f.level, own, wp),
+    reason: wp.deal?.refused && own && !good ? "you refused his request" : reasonFor(pick[0], good, band, f.level, own, wp),
+    factors: lines,
   };
+}
+
+/** One "Why" line for a factor (WORLD_SPEC §7.1): "+ home country", "− few minutes (15.6 a game)". */
+function factorLine(
+  k: Factor,
+  good: boolean,
+  values: Record<keyof typeof TUNING.weights, number>,
+  level: Level,
+  own: boolean,
+  wp: WorldPlayer,
+  w: World,
+): string {
+  const big = level === "blA" || level === "blE";
+  switch (k) {
+    case "prestige":
+      return good ? (big ? "the Big League" : "a good league") : big ? "league level" : "league below his level";
+    case "reputation":
+      return good ? `a big club (${Math.round(values.reputation)})` : `a small club (${Math.round(values.reputation)})`;
+    case "success":
+      return good ? "a winning club" : "a losing club";
+    case "role":
+      if (own) {
+        const mpg = lastMinutes(w, wp).toFixed(1);
+        return good ? `big minutes (${mpg} a game)` : `few minutes (${mpg} a game)`;
+      }
+      return good ? "would start" : "bench role";
+    case "facilities":
+      return good ? "good facilities" : "poor facilities";
+    case "home":
+      return "home country";
+    case "morale":
+      return good ? `happy (${wp.morale})` : `unhappy (${wp.morale})`;
+    case "loyalty":
+      return `loyal (${wp.personality.loyalty})`;
+    case "refused":
+      return "you refused his request";
+    case "own":
+      return good ? "likes the club" : "unhappy at the club";
+  }
 }
 
 function reasonFor(
@@ -518,6 +584,9 @@ function reasonFor(
     case "home":
       return good ? "would love to come home" : "would rather play at home";
     case "own":
+    case "morale":
+    case "loyalty":
+    case "refused":
       return good
         ? wp.personality.loyalty >= 12
           ? "loyal to the club"
@@ -587,7 +656,12 @@ export function committed(w: World, club: WorldClub, without?: string): number {
   }
   if (club.moneySystem === "budget")
     for (const id of club.dev) s += w.players[id].contract?.wage ?? 0;
-  return s;
+  return s + deadMoney(club, w.season);
+}
+
+/** Released players' wages still counting in this season (WORLD_SPEC §7.0). */
+export function deadMoney(club: WorldClub, season: number): number {
+  return (club.deadMoney ?? []).reduce((s, d) => (d.to >= season ? s + d.wage : s), 0);
 }
 
 /**
@@ -726,7 +800,7 @@ function setOff(w: World, o: Offseason | undefined): World {
 export const offseasonOf = (w: World): Offseason | undefined =>
   w.play?.offseason;
 
-/** Sign a player to a club (a re-signing or a free agent): squads, statuses, free agents. */
+/** Sign a player to a club (a re-signing or a free agent): squads, statuses, free agents. A new deal clears any request. */
 function sign(
   w: World,
   wp: WorldPlayer,
@@ -736,7 +810,7 @@ function sign(
   const id = wp.p.id;
   const players = {
     ...w.players,
-    [id]: { ...wp, status: "club" as const, club: clubId, contract },
+    [id]: { ...wp, status: "club" as const, club: clubId, contract, deal: { signed: dayStamp(w) } },
   };
   const clubs = w.clubs.map((c) =>
     c.id === clubId && !c.roster.includes(id)
@@ -811,8 +885,13 @@ export function judge(
 ): { answer: Answer; reason: string; demand: number } {
   const p = prospect(m, wp, clubId);
   const club = clubById(m.w, clubId)!;
+  const closed = talksClosed(m.w, wp, clubId);
+  if (closed) return { answer: "no", reason: closed, demand: p.demand };
   if (p.interest.band === "wont")
     return { answer: "no", reason: p.interest.reason, demand: p.demand };
+  // Under contract he never takes less than he earns now (WORLD_SPEC §7.0).
+  if (underContract(wp, clubId) && wage < wp.contract!.wage)
+    return { answer: "no", reason: "won't take less than he earns now", demand: p.demand };
   if (!canPay(m.w, club, wp, wage))
     return {
       answer: "no",
@@ -839,7 +918,7 @@ export function judge(
   };
 }
 
-/** Your offer to a player (one of your expiring players, or a free agent): signed if he says yes. */
+/** Your offer to a player (your own, at any time; a free agent in the offseason): signed if he says yes; the new deal replaces the old from that day. */
 export function offer(
   w: World,
   playerId: string,
@@ -850,7 +929,8 @@ export function offer(
   const me = w.human!.club;
   const club = clubById(w, me)!;
   const wp = w.players[playerId];
-  if (!o) throw new Error("Not the offseason");
+  if (wp.status === "free" && o?.step !== "free") throw new Error("Free agents sign before the season");
+  if (wp.status !== "free" && wp.club !== me) throw new Error("Not your player");
   const [lo, hi] = TUNING.years[club.moneySystem];
   const y = Math.max(lo, Math.min(hi, Math.round(years)));
   const isFree = wp.status === "free";
@@ -865,12 +945,192 @@ export function offer(
   let next = w;
   if (j.answer === "yes")
     next = sign(w, wp, me, newContract(w, club, wp, wage, y));
-  next = setOff(next, {
-    ...o,
-    talks: { ...o.talks, [playerId]: talk },
-    letGo: o.letGo.filter((id) => id !== playerId),
-  });
+  if (o)
+    next = setOff(next, {
+      ...o,
+      talks: { ...o.talks, [playerId]: talk },
+      letGo: o.letGo.filter((id) => id !== playerId),
+    });
+  else next = { ...next, play: { ...next.play!, talks: { ...(next.play!.talks ?? {}), [playerId]: talk } } };
   return { w: next, talk };
+}
+
+/** Your last offer to each player and his answer (the offseason's or the season's). */
+export function talksOf(w: World): Record<string, Talk> {
+  return offseasonOf(w)?.talks ?? w.play?.talks ?? {};
+}
+
+// ---------------------------------------------------------------------------
+// Contract talks at any time (WORLD_SPEC §7.0, PR #21)
+
+/** Days on one scale across seasons (a season's first day is 0; the offseason before it about −60). */
+export function dayStamp(w: World): number {
+  const p = w.play;
+  return w.season * 365 + (!p || p.phase === "before" ? -60 : p.day);
+}
+
+/** He is under contract with this club (not a contract that has run out). */
+export function underContract(wp: WorldPlayer, clubId: string): boolean {
+  return wp.club === clubId && wp.status === "club" && (wp.contract?.years ?? 0) > 0;
+}
+
+/** Why he won't talk now, or null: in the first 12 months after signing, unless he asked. */
+export function talksClosed(w: World, wp: WorldPlayer, clubId: string): string | null {
+  if (!underContract(wp, clubId) || wp.deal?.asked) return null;
+  const signed = wp.deal?.signed;
+  if (signed !== undefined && dayStamp(w) - signed < TUNING.justSignedDays) return "only just signed";
+  return null;
+}
+
+/** How a contract's end reads: "Ends this summer · last season", "Ends summer 2029 · 3 seasons left". */
+export function contractEndText(w: World, years: number): string {
+  if (years <= 0) return "Run out";
+  if (years === 1) return "Ends this summer · last season";
+  return `Ends summer ${w.season + years} · ${years} seasons left`;
+}
+
+/** What releasing him costs: his wage for every season his contract would still have run (WORLD_SPEC §7.0). */
+export function releaseCost(w: World, wp: WorldPlayer): { perSeason: number; seasons: number; total: number; to: number } {
+  const years = Math.max(0, wp.contract?.years ?? 0);
+  const wage = wp.contract?.wage ?? 0;
+  return { perSeason: wage, seasons: years, total: wage * years, to: w.season + years - 1 };
+}
+
+/** Release one of your players: he becomes a free agent; his wages keep counting until his contract would have ended. */
+export function releasePlayer(w: World, playerId: string): World {
+  const me = w.human!.club;
+  const wp = w.players[playerId];
+  if (wp.club !== me || wp.status !== "club") throw new Error("Not your player");
+  const cost = releaseCost(w, wp);
+  let next = release(w, [playerId]);
+  if (cost.seasons > 0)
+    next = {
+      ...next,
+      clubs: next.clubs.map((c) =>
+        c.id === me ? { ...c, deadMoney: [...(c.deadMoney ?? []), { player: playerId, wage: cost.perSeason, to: cost.to }] } : c,
+      ),
+    };
+  return next;
+}
+
+/** At the rollover: released players' wages whose contract would have ended no longer count. */
+export function dropDeadMoney(w: World): World {
+  return {
+    ...w,
+    clubs: w.clubs.map((c) => {
+      if (!c.deadMoney) return c;
+      const left = c.deadMoney.filter((d) => d.to >= w.season);
+      const next: WorldClub = { ...c, deadMoney: left };
+      if (!left.length) delete next.deadMoney;
+      return next;
+    }),
+  };
+}
+
+function addInbox(w: World, item: InboxItem): World {
+  const p = w.play!;
+  return { ...w, play: { ...p, inbox: [...p.inbox, item] } };
+}
+
+/** Your messages that still need an answer (they block Continue: GAME_FLOW §3.3). */
+export function openDecisions(w: World): InboxItem[] {
+  return (w.play?.inbox ?? []).filter((i) => i.decision && !i.decision.done);
+}
+
+/**
+ * Your players ask for a new contract when their demand to stay is at least 1.3 × their wage with 2+
+ * seasons left (checked at the rollover and on the halfway day): an inbox decision.
+ */
+export function contractRequests(w: World): World {
+  const me = w.human?.club;
+  if (!me || !w.play) return w;
+  const m = new Market(w);
+  let cur = w;
+  const club = clubById(w, me)!;
+  const open = new Set(openDecisions(w).map((i) => i.decision!.player));
+  for (const id of club.roster) {
+    const wp = cur.players[id];
+    const c = wp.contract;
+    if (!c || c.years < TUNING.askYearsLeft || wp.deal?.asked || wp.deal?.refused || open.has(id)) continue;
+    const p = prospect(m, wp, me);
+    if (p.interest.band === "wont" || p.demand < TUNING.askRatio * c.wage) continue;
+    cur = { ...cur, players: { ...cur.players, [id]: { ...wp, deal: { ...wp.deal, asked: true } } } };
+    cur = addInbox(cur, {
+      day: Math.max(0, cur.play!.day),
+      kind: "decision",
+      text: `${wp.p.name} wants a new contract. He earns ${money(c.wage)} with ${c.years} seasons left, and thinks he is worth ${money(p.demand)}.`,
+      decision: { kind: "newContract", player: id },
+    });
+  }
+  return cur;
+}
+
+/** Your answer to a "wants a new contract" message: open talks, or refuse (−10 on his interest in staying until he gets a new deal). */
+export function answerRequest(w: World, index: number, answer: "talk" | "refuse"): World {
+  const p = w.play!;
+  const item = p.inbox[index];
+  if (!item?.decision || item.decision.done) return w;
+  const inbox = p.inbox.map((x, i) => (i === index ? { ...x, decision: { ...x.decision!, done: answer } } : x));
+  let next: World = { ...w, play: { ...p, inbox } };
+  if (answer === "refuse") {
+    const wp = next.players[item.decision.player];
+    next = { ...next, players: { ...next.players, [wp.p.id]: { ...wp, deal: { ...wp.deal, asked: false, refused: true } } } };
+  }
+  return next;
+}
+
+/** At the start of a season: a reminder of your players in the last year of their contract (news). */
+export function lastYearReminder(w: World): World {
+  const me = w.human?.club;
+  if (!me || !w.play) return w;
+  const last = inLastYear(w, me);
+  if (!last.length) return w;
+  return addInbox(w, {
+    day: Math.max(0, w.play.day),
+    kind: "news",
+    text: `Contracts: ${last.length === 1 ? "1 player is" : `${last.length} players are`} in the last year of their contract: ${last.map((wp) => wp.p.name).join(", ")}. You can offer a new contract at any time from their player page.`,
+  });
+}
+
+/** On the halfway day: AI clubs extend their 8 best players in their last year, if he would stay and the money allows. */
+export function aiExtensions(w: World): { w: World; extended: number } {
+  const me = w.human?.club;
+  const m = new Market(w);
+  let cur = w;
+  let extended = 0;
+  for (const club of w.clubs) {
+    if (club.id === me) continue;
+    const best = new Set(m.club(club.id).squad.slice(0, TUNING.aiExtendBest).map((s) => s.id));
+    for (const id of club.roster) {
+      const wp = cur.players[id];
+      if (!best.has(id) || (wp.contract?.years ?? 0) !== 1) continue;
+      const p = prospect(m, wp, club.id);
+      const c = clubById(cur, club.id)!;
+      // Under contract he never takes less than he earns now.
+      const wage = Math.max(p.demand, wp.contract!.wage);
+      if (p.interest.band === "wont" || !canPay(cur, c, wp, wage)) continue;
+      const years = Math.min(TUNING.years[c.moneySystem][1], dealYears(cur, c, wp) + 1);
+      cur = sign(cur, wp, club.id, newContract(cur, c, wp, wage, years));
+      extended++;
+    }
+  }
+  return { w: cur, extended };
+}
+
+/** The halfway day: the first day after half of the season's regular-season game days (owner, 21 Nov 2026). */
+export function halfwayDay(w: World): number {
+  const days = [...new Set((w.play?.games ?? []).filter((g) => !g.stage && !g.off).map((g) => g.day))].sort((a, b) => a - b);
+  if (!days.length) return -1;
+  return days[Math.max(0, Math.floor(days.length / 2) - 1)] + 1;
+}
+
+/** What happens on the halfway day: AI extensions, then your players' requests. Once a season. */
+export function halfway(w: World): World {
+  const p = w.play;
+  if (!p || p.made?.halfway || p.day < halfwayDay(w) || p.phase !== "regular") return w;
+  let cur: World = { ...w, play: { ...p, made: { ...(p.made ?? {}), halfway: true } } };
+  cur = aiExtensions(cur).w;
+  return contractRequests(cur);
 }
 
 /** Let one of your expiring players go (or take that back). */
@@ -1093,4 +1353,49 @@ export function autoOffseason(w: World): { w: World; report: OffseasonReport } {
   if (offseasonOf(cur)!.step === "contracts") cur = closeContracts(cur, report);
   cur = closeFreeAgency(cur, report);
   return { w: { ...cur, human: w.human }, report };
+}
+
+/** Your expiring players with no decision yet (no new deal, not let go). */
+export function undecided(w: World): WorldPlayer[] {
+  const me = w.human?.club;
+  const o = offseasonOf(w);
+  if (!me || o?.step !== "contracts") return [];
+  return expiring(w, me).filter((wp) => !o.letGo.includes(wp.p.id));
+}
+
+/** Continue on the contract screen asks this once when players are undecided (GAME_FLOW §6.1b rule 10). */
+export function undecidedQuestion(n: number): string {
+  return `${n === 1 ? "1 player" : `${n} players`} without a decision will leave. Continue?`;
+}
+/**
+ * What a deal leaves of your money (cap room for cap clubs, budget room otherwise), this season and
+ * next: without his current wage, with the offer (next season only when the deal runs that long).
+ * With no offer (wage 0) it is what you have now.
+ */
+export function roomAfter(
+  w: World,
+  club: WorldClub,
+  wp: WorldPlayer | null,
+  wage: number,
+  years: number,
+): { now: number; next: number; label: string } {
+  const limit = club.moneySystem === "cap" ? CAP : club.budget;
+  const without = wp?.p.id;
+  const now = committed(w, club, without);
+  let next = 0;
+  for (const id of club.roster) {
+    const c = w.players[id].contract;
+    if (id !== without && c && c.years > 1) next += c.wage;
+  }
+  if (club.moneySystem === "budget")
+    for (const id of club.dev) {
+      const c = w.players[id].contract;
+      if (c && c.years > 1) next += c.wage;
+    }
+  next += deadMoney(club, w.season + 1);
+  return {
+    now: limit - now - wage,
+    next: limit - next - (years >= 2 ? wage : 0),
+    label: club.moneySystem === "cap" ? "Cap room" : "Budget room",
+  };
 }

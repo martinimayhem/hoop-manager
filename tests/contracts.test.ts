@@ -35,6 +35,23 @@ import {
   SQUAD,
   standing,
   TUNING,
+  aiExtensions,
+  answerRequest,
+  contractEndText,
+  contractRequests,
+  dayStamp,
+  deadMoney,
+  dropDeadMoney,
+  halfway,
+  halfwayDay,
+  letGo,
+  openDecisions,
+  releaseCost,
+  releasePlayer,
+  talksClosed,
+  talksOf,
+  undecided,
+  undecidedQuestion,
 } from '../src/game/season/contracts';
 import type { SeasonArchive } from '../src/game/season/types';
 
@@ -436,5 +453,160 @@ describe('the offseason (WORLD_SPEC §7.0)', () => {
   it('WHEN players are under contract THEN ages are real: a player is a year older each season', () => {
     const wp = Object.values(off.players)[0];
     expect(ageAt({ ...off, season: off.season + 1 }, wp)).toBe(ageAt(off, wp) + 1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Contract talks at any time (WORLD_SPEC §7.0, PR #21)
+
+describe('contract talks at any time (WORLD_SPEC §7.0)', () => {
+  let season: World;
+  let me: string;
+  beforeAll(() => {
+    me = base.competitions.find((c) => c.id === BL_AMERICA)!.clubs[3];
+    season = beginSeason(startSeason(takeOver(base, me)));
+  });
+  /** A player of yours under contract who would consider staying, with changes to his deal. */
+  const mine = (w: World, f?: (wp: WorldPlayer) => boolean) => club(w, me).roster.map((id) => w.players[id]).find((wp) => (wp.contract?.years ?? 0) >= 2 && interest(new Market(w), wp, me).band !== 'wont' && (!f || f(wp)))!;
+  const withPlayer = (w: World, wp: WorldPlayer): World => ({ ...w, players: { ...w.players, [wp.p.id]: wp } });
+
+  it('WHEN you offer one of your players a new contract during the season THEN at his demand he says yes and the new deal replaces the old from that day', () => {
+    const wp = mine(season, (x) => demand(new Market(season), x, me, interest(new Market(season), x, me).band) >= x.contract!.wage);
+    const d = judge(new Market(season), wp, me, 0).demand;
+    const r = offer(season, wp.p.id, d, 3);
+    expect(r.talk.answer).toBe('yes');
+    expect(r.w.players[wp.p.id].contract).toMatchObject({ wage: d, years: 3 });
+    expect(r.w.players[wp.p.id].deal?.signed).toBe(dayStamp(season));
+    expect(talksOf(r.w)[wp.p.id].answer).toBe('yes');
+  });
+
+  it('WHEN he is under contract THEN he never accepts less than his current wage, even above his demand', () => {
+    const wp0 = mine(season);
+    const d = judge(new Market(season), wp0, me, 0).demand;
+    const wp = { ...wp0, contract: { ...wp0.contract!, wage: d * 2 } };
+    const w = withPlayer(season, wp);
+    expect(judge(new Market(w), wp, me, d * 1.5)).toMatchObject({ answer: 'no', reason: "won't take less than he earns now" });
+    expect(judge(new Market(w), wp, me, d * 2).answer).toBe('yes');
+  });
+
+  it('WHEN he signed less than 12 months ago THEN he won’t talk ("only just signed"), unless he asked for it', () => {
+    const wp0 = mine(season);
+    const d = judge(new Market(season), wp0, me, 0).demand;
+    const signed = offer(season, wp0.p.id, Math.max(d, wp0.contract!.wage), 3).w;
+    const wp = signed.players[wp0.p.id];
+    expect(talksClosed(signed, wp, me)).toBe('only just signed');
+    expect(offer(signed, wp.p.id, MAX_CONTRACT, 3).talk).toMatchObject({ answer: 'no', reason: 'only just signed' });
+    // A year later he talks again.
+    expect(talksClosed({ ...signed, season: signed.season + 1 }, wp, me)).toBe(null);
+    // He asked: talks are open at once.
+    expect(talksClosed(withPlayer(signed, { ...wp, deal: { ...wp.deal, asked: true } }), { ...wp, deal: { ...wp.deal, asked: true } }, me)).toBe(null);
+  });
+
+  it('WHEN his demand to stay is at least 1.3 × his wage with 2+ seasons left THEN he asks for a new contract: a decision that blocks Continue', async () => {
+    const wp0 = mine(season);
+    const d = judge(new Market(season), wp0, me, 0).demand;
+    const low = { ...wp0, contract: { ...wp0.contract!, wage: Math.floor(d / 1.31), years: 2 } };
+    const w = contractRequests(withPlayer(season, low));
+    const asks = openDecisions(w);
+    expect(asks.map((i) => i.decision!.player)).toContain(low.p.id);
+    expect(w.players[low.p.id].deal?.asked).toBe(true);
+    expect((await advance(w, simulateInputs)).stop).toBe('decision');
+    // Not asked twice; and not with one season left or a fair wage.
+    expect(openDecisions(contractRequests(w)).length).toBe(asks.length);
+    const oneLeft = withPlayer(season, { ...low, contract: { ...low.contract!, years: 1 } });
+    expect(openDecisions(contractRequests(oneLeft)).map((i) => i.decision!.player)).not.toContain(low.p.id);
+    const fair = withPlayer(season, { ...low, contract: { ...low.contract!, wage: Math.ceil(d / 1.29) } });
+    expect(openDecisions(contractRequests(fair)).map((i) => i.decision!.player)).not.toContain(low.p.id);
+  });
+
+  it('WHEN you refuse his request THEN his interest in staying drops by 10 until he gets a new deal, and Continue goes on', async () => {
+    const wp0 = mine(season);
+    const d = judge(new Market(season), wp0, me, 0).demand;
+    const low = { ...wp0, contract: { ...wp0.contract!, wage: Math.floor(d / 1.31), years: 2 } };
+    const asked = contractRequests(withPlayer(season, low));
+    const before = interest(new Market(asked), asked.players[low.p.id], me).score;
+    const idx = asked.play!.inbox.findIndex((i) => i.decision?.player === low.p.id);
+    const refused = answerRequest(asked, idx, 'refuse');
+    expect(refused.players[low.p.id].deal?.refused).toBe(true);
+    expect(interest(new Market(refused), refused.players[low.p.id], me).score).toBeCloseTo(before - 10, 6);
+    expect(openDecisions(refused).map((i) => i.decision!.player)).not.toContain(low.p.id);
+    // A new deal clears it.
+    const dd = judge(new Market(refused), refused.players[low.p.id], me, 0).demand;
+    const deal = offer(refused, low.p.id, Math.max(dd, low.contract!.wage), 3);
+    if (deal.talk.answer === 'yes') expect(deal.w.players[low.p.id].deal?.refused).toBeUndefined();
+    // Open talks: answered, and talks are open even if he only just signed.
+    const talk = answerRequest(asked, idx, 'talk');
+    expect(talk.play!.inbox[idx].decision!.done).toBe('talk');
+    expect(talksClosed(talk, { ...talk.players[low.p.id], deal: { signed: dayStamp(talk), asked: true } }, me)).toBe(null);
+  });
+
+  it('WHEN you release a player THEN he becomes a free agent and his remaining wages keep counting until his contract would have ended', () => {
+    const wp = mine(season, (x) => x.contract!.years >= 2);
+    const before = committed(season, club(season, me));
+    const cost = releaseCost(season, wp);
+    expect(cost).toMatchObject({ perSeason: wp.contract!.wage, seasons: wp.contract!.years, to: season.season + wp.contract!.years - 1 });
+    const w = releasePlayer(season, wp.p.id);
+    expect(w.players[wp.p.id]).toMatchObject({ status: 'free' });
+    expect(w.freeAgents).toContain(wp.p.id);
+    expect(club(w, me).roster).not.toContain(wp.p.id);
+    // This season and next the money is the same as before; after the contract's end it is gone.
+    expect(committed(w, club(w, me))).toBe(before);
+    expect(deadMoney(club(w, me), season.season + 1)).toBe(wp.contract!.wage);
+    const after = dropDeadMoney({ ...w, season: cost.to + 1 });
+    expect(deadMoney(club(after, me), cost.to + 1)).toBe(0);
+    expect(club(after, me).deadMoney).toBeUndefined();
+    expect(club(dropDeadMoney({ ...w, season: cost.to }), me).deadMoney).toHaveLength(1);
+  });
+
+  it('WHEN a season starts THEN the inbox reminds you who is in the last year of his contract (news, not a decision)', () => {
+    const last = club(season, me).roster.filter((id) => season.players[id].contract!.years === 1);
+    const msg = season.play!.inbox.find((i) => i.text.includes('last year of their contract'));
+    if (!last.length) return expect(msg).toBeUndefined();
+    expect(msg!.kind).toBe('news');
+    expect(msg!.decision).toBeUndefined();
+    for (const id of last) expect(msg!.text).toContain(season.players[id].p.name);
+  });
+
+  it('WHEN the halfway day comes THEN AI clubs extend their 8 best in their last year who would stay and can be paid, once', () => {
+    const day = halfwayDay(season);
+    expect(day).toBeGreaterThan(0);
+    const before: World = { ...season, play: { ...season.play!, day: day - 1 } };
+    expect(halfway(before)).toBe(before);
+    const at: World = { ...season, play: { ...season.play!, day } };
+    const r = aiExtensions(at);
+    expect(r.extended).toBeGreaterThan(10);
+    const mm = new Market(at);
+    for (const c of at.clubs) {
+      if (c.id === me) continue;
+      const best = [...c.roster].sort((a, b) => ovr(at.players[b]) - ovr(at.players[a]) || (a < b ? -1 : 1)).slice(0, TUNING.aiExtendBest);
+      for (const id of c.roster) {
+        const was = at.players[id];
+        const now = r.w.players[id];
+        if (now.contract === was.contract) continue;
+        expect(best).toContain(id);
+        expect(was.contract!.years).toBe(1);
+        expect(now.contract!.years).toBeGreaterThan(1);
+        expect(now.contract!.wage).toBeGreaterThanOrEqual(was.contract!.wage);
+        expect(interest(mm, was, c.id).band).not.toBe('wont');
+      }
+    }
+    const once = halfway(at);
+    expect(once.play!.made?.halfway).toBe(true);
+    expect(halfway(once)).toBe(once);
+  });
+
+  it('WHEN a contract is shown THEN its end reads "Ends this summer · last season" in the last season, else the end year and seasons left', () => {
+    expect(contractEndText(season, 1)).toBe('Ends this summer · last season');
+    expect(contractEndText(season, 3)).toBe(`Ends summer ${season.season + 3} · 3 seasons left`);
+    expect(contractEndText(season, 0)).toBe('Run out');
+  });
+
+  it('WHEN you Continue from the contract screen with players undecided THEN it asks once how many will leave', () => {
+    const n = undecided(off).length;
+    expect(n).toBe(expiring(off, off.human!.club).length);
+    expect(undecidedQuestion(3)).toBe('3 players without a decision will leave. Continue?');
+    expect(undecidedQuestion(1)).toBe('1 player without a decision will leave. Continue?');
+    const one = expiring(off, off.human!.club)[0];
+    expect(undecided(letGo(off, one.p.id)).length).toBe(n - 1);
   });
 });

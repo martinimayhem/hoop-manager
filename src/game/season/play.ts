@@ -18,6 +18,7 @@ import { shortDate } from './calendar';
 import { buildSchedule, mix } from './schedule';
 import { advancePost, compLabel, isKeyGame } from './post';
 import { BIG_LEAGUE, STAT_KEYS, type BoxLine, type BoxSide, type InboxItem, type SeasonGame, type SeasonPlay } from './types';
+import { answerRequest, halfway, lastYearReminder, openDecisions } from './contracts';
 
 /** Players who dress for a game (GAME_FLOW §5.1). */
 export const DRESSED = 12;
@@ -269,7 +270,7 @@ function addInbox(w: World, item: InboxItem): World {
 export function beginSeason(w: World): World {
   const p = playOf(w);
   if (p.phase !== 'before' || p.offseason) return w;
-  const started: World = withPost({ ...w, play: { ...p, phase: 'regular', day: 0, done: false } });
+  const started: World = lastYearReminder(withPost({ ...w, play: { ...p, phase: 'regular', day: 0, done: false } }));
   return addInbox(started, { day: 0, kind: 'start', text: `The ${w.season}–${String(w.season + 1).slice(2)} season starts today, ${shortDate(w.season, 0)}. Your first game: ${firstGameText(started)}.` });
 }
 
@@ -316,10 +317,10 @@ export function regularOver(w: World): boolean {
   return !playOf(w).games.some((g) => !g.stage && !g.score && (!human || keys.has(g.comp)));
 }
 
-/** The next day. */
+/** The next day (on the halfway day: AI extensions and your players' contract requests). */
 export function nextDay(w: World): World {
   const p = playOf(w);
-  return { ...w, play: { ...p, day: p.day + 1, done: false } };
+  return halfway({ ...w, play: { ...p, day: p.day + 1, done: false } });
 }
 
 /** Today's games still to play, as engine inputs (yours too, unless `withoutHuman`). */
@@ -331,7 +332,7 @@ export function inputsToday(w: World, withoutHuman = false): SimInput[] {
 }
 
 /** Why Continue stopped: your game day, the season's first day, something to read (a draw, the postseason, knocked out), a target reached, the end of the season, or the offseason's contract and free-agent screens. */
-export type Stop = 'gameDay' | 'firstDay' | 'moment' | 'reached' | 'end' | 'offseason';
+export type Stop = 'gameDay' | 'firstDay' | 'moment' | 'reached' | 'end' | 'offseason' | 'decision';
 
 /**
  * continue: day by day, stopping for you (GAME_FLOW §3.3). Your games are simulated too in the others:
@@ -374,6 +375,8 @@ export async function advance(w: World, sim: (inputs: SimInput[]) => Promise<Gam
     return null;
   };
   let cur = w;
+  // A message that needs your answer blocks Continue (GAME_FLOW §3.3: Continue becomes Respond).
+  if (openDecisions(cur).length) return { w: cur, stop: 'decision' };
   // Before the season: your contracts and free agents first (WORLD_SPEC §7.0).
   if (playOf(cur).offseason) return { w: cur, stop: 'offseason' };
   if (playOf(cur).phase === 'before') {
@@ -398,6 +401,7 @@ export async function advance(w: World, sim: (inputs: SimInput[]) => Promise<Gam
       if (mode === 'continue' && playOf(cur).moment) return { w: cur, stop: 'moment' };
     }
     cur = nextDay(cur);
+    if (openDecisions(cur).length) return { w: cur, stop: 'decision' };
     const why = stopsFor(cur);
     if (why) return { w: cur, stop: why };
   }
@@ -580,3 +584,17 @@ export function placeIn(w: World, compId: string, clubId: string): string {
 
 /** Which side of a game a club is on. */
 export const sideOf = (g: SeasonGame, clubId: string): Side => (g.home === clubId ? 0 : 1);
+
+/**
+ * Headless runs (tests, checks): advance, answering any decision on the way (your players' requests
+ * for a new contract are refused), until the mode's own stop.
+ */
+export async function advanceAnswering(w: World, sim: (inputs: SimInput[]) => Promise<GameOutput[]> | GameOutput[], opts: AdvanceOptions = {}): Promise<{ w: World; stop: Stop }> {
+  let cur = w;
+  for (;;) {
+    const r = await advance(cur, sim, opts);
+    if (r.stop !== 'decision') return r;
+    cur = r.w;
+    for (const item of openDecisions(cur)) cur = answerRequest(cur, playOf(cur).inbox.indexOf(item), 'refuse');
+  }
+}

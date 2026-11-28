@@ -77,14 +77,20 @@ export function strength(w: World, club: WorldClub): number {
 const wageOf = (w: World, id: string) => w.players[id].contract?.wage ?? 0;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-/** What a club pays its first team this season (the cap payroll; dev-squad minimum deals are outside it). */
-export function payroll(w: World, club: WorldClub): number {
-  return sum(club.roster.map((id) => wageOf(w, id)));
+/** Released players' wages that still count in a season (WORLD_SPEC §7.0). */
+export function deadWages(club: WorldClub, season: number): number {
+  return sum((club.deadMoney ?? []).filter((d) => d.to >= season).map((d) => d.wage));
 }
 
-/** First-team wages already promised for next season (contracts with more than this season left). */
+/** What a club pays its first team this season (the cap payroll; dev-squad minimum deals are outside it), released players' wages included. */
+export function payroll(w: World, club: WorldClub): number {
+  // A contract that has run out (the offseason, before a new deal) no longer counts.
+  return sum(club.roster.filter((id) => (w.players[id].contract?.years ?? 0) > 0).map((id) => wageOf(w, id))) + deadWages(club, w.season);
+}
+
+/** First-team wages already promised for next season (contracts with more than this season left, and released players'). */
 export function payrollNextSeason(w: World, club: WorldClub): number {
-  return sum(club.roster.filter((id) => (w.players[id].contract?.years ?? 0) > 1).map((id) => wageOf(w, id)));
+  return sum(club.roster.filter((id) => (w.players[id].contract?.years ?? 0) > 1).map((id) => wageOf(w, id))) + deadWages(club, w.season + 1);
 }
 
 /** Budget clubs: every wage the club budget pays (first team and dev squad). */

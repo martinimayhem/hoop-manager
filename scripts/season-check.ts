@@ -6,7 +6,7 @@
 import { createWorld } from '../src/game/world/generate';
 import { takeOver } from '../src/game/world/query';
 import { encode } from '../src/game/world/saves';
-import { advance, gamesOn, playOf, simulateInputs, startSeason } from '../src/game/season/play';
+import { gamesOn, playOf, simulateInputs, startSeason, advanceAnswering } from '../src/game/season/play';
 import { BIG_LEAGUE } from '../src/game/season/types';
 import { shortDate } from '../src/game/season/calendar';
 
@@ -26,7 +26,7 @@ const t0 = performance.now();
 let slowest = 0;
 let days = 0;
 let last = performance.now();
-const r = await advance(w, simulateInputs, {
+const r = await advanceAnswering(w, simulateInputs, {
   toEnd: true,
   onDay: () => {
     const now = performance.now();

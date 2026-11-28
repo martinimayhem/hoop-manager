@@ -9,7 +9,7 @@ import { createWorld } from '../src/game/world/generate';
 import { takeOver } from '../src/game/world/query';
 import { encode, WORLD_FORMAT } from '../src/game/world/saves';
 import type { World } from '../src/game/world/types';
-import { advance, beginSeason, playOf, simulateInputs, startSeason } from '../src/game/season/play';
+import { beginSeason, playOf, simulateInputs, startSeason, advanceAnswering } from '../src/game/season/play';
 import { cupsOf } from '../src/game/season/post';
 import { startNextSeason } from '../src/game/season/rollover';
 import { autoOffseason, ovr, SQUAD } from '../src/game/season/contracts';
@@ -63,7 +63,7 @@ squads(w, `season ${w.season}`);
 for (let s = 0; s < n; s++) {
   try {
     const t = performance.now();
-    const r = await advance(w, simulateInputs, { mode: 'toEnd' });
+    const r = await advanceAnswering(w, simulateInputs, { mode: 'toEnd' });
     w = r.w;
     const ms = performance.now() - t;
     seasonsMs.push(ms);

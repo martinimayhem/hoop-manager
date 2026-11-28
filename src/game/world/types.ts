@@ -101,6 +101,12 @@ export interface WorldPlayer {
   college?: string;
   collegeYear?: number;
   contract?: Contract;
+  /**
+   * Contract talks (WORLD_SPEC §7.0): the day stamp he last signed (dayStamp), whether he asked you for
+   * a new deal (talks open even if he only just signed), and whether you refused him (−10 on his
+   * interest in staying until he gets a new deal).
+   */
+  deal?: { signed?: number; asked?: boolean; refused?: boolean };
   /** Seasons gone by (slice W2b): the season, his club, games played then STAT_KEYS (all competitions). */
   career?: { season: number; club: string; t: number[] }[];
 }
@@ -135,6 +141,8 @@ export interface WorldClub {
   bottomTwoSeasons?: number[];
   /** After dropping a tier (or out of the Big League): the budget it lost, and how many seasons of help are left (WORLD_SPEC §1.2: 50%, then 25%). */
   parachute?: { gap: number; seasons: number };
+  /** Released players' wages, which keep counting against the cap or wage budget until their contract would have ended (WORLD_SPEC §7.0): to = the last season they count. */
+  deadMoney?: { player: string; wage: number; to: number }[];
   /** 1–20: training centre, youth (academy in Europe, college scouting in America), medical centre. */
   facilities: { training: number; youth: number; medical: number };
   /** Player ids: the first team (13). */

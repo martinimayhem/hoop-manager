@@ -7,7 +7,7 @@ import { createWorld } from '../src/game/world/generate';
 import { takeOver } from '../src/game/world/query';
 import { memoryStore, readWorld, writeWorld } from '../src/game/world/saves';
 import type { World } from '../src/game/world/types';
-import { advance, inputFor, matchFor, plansFor, playOf, simulateInputs, startSeason, table } from '../src/game/season/play';
+import { inputFor, matchFor, plansFor, playOf, simulateInputs, startSeason, advanceAnswering, table } from '../src/game/season/play';
 import { BL_AMERICA, BL_EUROPE, BL_FINAL, FF_FINAL, FF_SEMIS, cupEntries, cupsOf, homeOrder, tieScore, tierOf } from '../src/game/season/post';
 import { LICENCE_WINDOW, movements, startNextSeason } from '../src/game/season/rollover';
 import { playToNextStop, LIVE_FROM } from '../src/game/season/keymoments';
@@ -25,7 +25,7 @@ let midPost: World | null = null;
 
 beforeAll(async () => {
   done = (
-    await advance(start(), simulateInputs, {
+    await advanceAnswering(start(), simulateInputs, {
       mode: 'toEnd',
       // A snapshot in the middle of the postseason, for the save-and-load test.
       onDay: (w) => {
@@ -264,7 +264,7 @@ describe('the next season', () => {
       for (const id of c.dev) expect(next.players[id].contract!.years).toBe(done.players[id].contract!.years);
     }
     expect(playOf(next).offseason?.step).toBe('contracts');
-    const r = await advance(next, simulateInputs);
+    const r = await advanceAnswering(next, simulateInputs);
     expect(r.stop).toBe('offseason');
     expect(playOf(r.w).phase).toBe('before');
   });
@@ -300,7 +300,7 @@ describe('Key moments', () => {
 
 describe('the same seasons', () => {
   it('WHEN the same seed is played again THEN the same season', async () => {
-    const again = (await advance(start(), simulateInputs, { mode: 'toEnd' })).w;
+    const again = (await advanceAnswering(start(), simulateInputs, { mode: 'toEnd' })).w;
     expect(playOf(again).games.map((g) => [g.home, g.away, g.day, g.score ?? null, g.off ?? false])).toEqual(playOf(done).games.map((g) => [g.home, g.away, g.day, g.score ?? null, g.off ?? false]));
   }, 300_000);
 
@@ -310,7 +310,7 @@ describe('the same seasons', () => {
     expect(await writeWorld(store, 0, midPost!)).toBe(true);
     const r = await readWorld(store, 0);
     if (r.status !== 'ok') throw new Error(r.status);
-    const fromSave = (await advance(r.data, simulateInputs, { mode: 'toEnd' })).w;
+    const fromSave = (await advanceAnswering(r.data, simulateInputs, { mode: 'toEnd' })).w;
     expect(playOf(fromSave).games.map((g) => g.score ?? null)).toEqual(playOf(done).games.map((g) => g.score ?? null));
     expect(playOf(fromSave).ties).toEqual(playOf(done).ties);
   }, 300_000);

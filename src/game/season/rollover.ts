@@ -15,7 +15,7 @@ import type { Competition, World, WorldClub } from '../world/types';
 import { BL_AMERICA, BL_EUROPE, BL_FINAL, cupsOf } from './post';
 import { playOf, startSeason, table, type Row } from './play';
 import { BIG_LEAGUE, STAT_KEYS, type SeasonArchive } from './types';
-import { countDown, openOffseason } from './contracts';
+import { contractRequests, countDown, dropDeadMoney, openOffseason } from './contracts';
 
 /** How many seasons count for a licence's bottom-2 finishes, and how many lose it. */
 export const LICENCE_WINDOW = 5;
@@ -252,7 +252,8 @@ export function startNextSeason(w: World): World {
   });
   // Your plan and how you like to play carry over (a plan that no longer fits the squad is made again).
   const fresh = startSeason(next);
-  return openOffseason({ ...fresh, play: { ...playOf(fresh), plan: p.plan, mode: p.mode } });
+  // Released players' wages that have run their course drop out; your players may ask for a new deal.
+  return contractRequests(openOffseason(dropDeadMoney({ ...fresh, play: { ...playOf(fresh), plan: p.plan, mode: p.mode } })));
 }
 
 /** Whether a competition is one of the Big League's (for screens). */
