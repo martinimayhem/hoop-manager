@@ -186,17 +186,75 @@ Career mode adds:
 **Overall rating** (one number) is shown alongside the attribute groups for quick reading; it is
 a weighted sum by position and never used by the engine.
 
-### 2.1 Morale, promises and player chats
+### 2.1 Morale, roles, promises, chats and meetings (rewritten 29 Nov 2026, built in L1)
 
-- **Morale** moves with minutes against what the player expects, results, his role and his contract,
-  and has a small, measured effect on court (SEASON_SPEC.md R12.4).
-- **Promises:** when signing, extending or calming a player you can promise **playing time**
-  (starter / rotation / bench) or a **role** (for example "first option on offence"). A kept promise
-  lifts morale; a broken one drops it hard and is remembered at contract time.
-- **Player chats:** short one-to-one conversations (2–3 choices) when something happens: unhappy
-  about minutes, wants a new contract, wants to leave. Every answer shows its likely effect.
-- **Unhappy players ask for a trade.** Nothing deeper: no team hierarchy, social groups or cohesion
-  meter (SCOPE.md §3.2).
+The owner: the world needs **life**: players with personality who react to what you do. All
+numbers *(tune)*; the reference sheet (`design/reference-v1.html`: Happiness, Chat, Meeting) shows
+the screens.
+
+- **Personality** (exists: professionalism, ambition, loyalty, temperament, 1–20) is shown as words,
+  as in FM: e.g. "Model professional", "Ambitious", "Loyal", "Short-tempered", up to two of them
+  ("Ambitious, short-tempered"). It changes how a player reacts to everything below.
+- **Squad roles** (FM's squad status): **Star player, Starter, Sixth man, Rotation, Bench,
+  Prospect.** Every player has one: the role agreed in his contract (§7.4), otherwise his rank in
+  your squad by overall (best 1 = star player if 4★+, next starters, and so on; under 21 with high
+  potential = prospect). Each role carries an **expected minutes** band: star 32+, starter 26–34,
+  sixth man 20–28, rotation 12–22, bench under 12, prospect: some minutes by 21.
+- **Morale** has five steps (very low, low, okay, good, superb) behind a 0–100 score that moves once a
+  week towards a target made of **reasons**, each shown on his Happiness tab as a positive or a
+  negative line in plain words:
+  - minutes over the last 5 games against his role's band (the biggest reason, up to ±20);
+  - promises: each kept promise +5 while it lasts, a broken one −25 for six months;
+  - results: the last 5 games against what the club expects, up to ±10 (ambitious players count
+    this double);
+  - contract: underpaid (demand ≥ 1.3 × wage) −10; a refused request for a new contract −10;
+  - talks and meetings: each lasts about 3 weeks, up to ±15 together;
+  - personality: temperament 15+ makes negatives count 1.5×; professionalism 15+ makes them count
+    0.75×; loyalty 15+ gives +5 at his own club.
+  The Happiness tab also shows the **trend** (last 4 weeks). Morale keeps its small, measured effect
+  on court (SEASON_SPEC.md R12.4) and is the "happiness" in contract interest (§7.1).
+- **Relationship with you** (five steps: distant … very close) moves with chats that go well or
+  badly, promises kept or broken, and minutes against his role. It makes your words count more or
+  less in chats and meetings.
+- **Promises:** a **role**, **minutes** (a band), a **position**, or **a start by a date** ("start
+  against Piraeus"). Made in contract talks or chats. Each shows kept / at risk / broken on the
+  Happiness tab, is checked every week over the last 5 games, and a broken promise is remembered at
+  his next contract (interest −10) and in his relationship with you.
+- **Player chats** (FM's interactions), from the player page ("Talk to him") or started by him as an
+  inbox decision (blocks Continue, GAME_FLOW §3.3):
+  - **He starts:** not enough minutes (below his band 3 weeks running and morale okay or lower), wants
+    a new contract (§7.0), unhappy with a broken promise, wants to leave (morale very low 4 weeks;
+    leads to a transfer request in L3).
+  - **You start:** praise his form, criticise his form, discuss his role (offer a different role),
+    encourage him after a bad spell.
+  - **Answers come in tones** (calm, firm, promise), 2–4 per topic, each with its **likely effect**
+    shown before you choose. Personality decides how it lands (firmness works on professionals and
+    backfires on short-tempered players; praise in bad form rings hollow). The outcome is shown as his
+    reply and a morale change.
+- **Team meeting**, at most once a week, from the squad screen: **positive, encourage or challenge**,
+  two or three lines each, chosen to fit the situation (form, table, expectations). The assistant
+  advises first ("the group is confident; keep it positive"). Afterwards **every player reacts**
+  (a face and a short line), and his morale shows it: a tone that fits the situation lifts the
+  group; the wrong one, or the same tone three meetings running, falls flat. Players unhappy with
+  their own minutes react less to a positive meeting.
+- **AI clubs** use the same morale rules, without the screens: their unhappy players are the ones
+  who ask to leave in L3.
+
+### 2.3 The assistant's player report (built in L1)
+
+FM's Overall Report, for any player (yours, a target, a free agent), as the player page's **Report**
+tab and the right column of contract talks:
+
+- A one-line **verdict** from overall, age and potential ("Key starter, still improving", "Squad
+  player in his prime", "Past his best").
+- **Ability and potential stars** with a label relative to his league ("Good Big League starter",
+  "Could become a star", "Unlikely to improve").
+- **Pros and cons**, 3–6 lines in words, from his attributes against the average at his position,
+  last 5 games' form, personality, age and (from L2) his recent development.
+- A **per-36-minutes radar** against the league average at his position (PTS, REB, AST, STL, 3P%,
+  FT%; from E1 also BLK).
+- His **rank among your players at his position**, with stars.
+- For players outside your club the report uses scout ranges (GAME_FLOW §6.4) and says so.
 
 ### 2.2 Injuries, fatigue and rest
 
@@ -489,6 +547,33 @@ Three clauses only, each explained in one line on the contract screen:
 
 No buyouts, no trade kickers, no salary-matching rules (§16).
 
+### 7.4 Contract talks, as in FM (decided 29 Nov 2026, built in L1)
+
+All contracts (re-signing, a new deal at any time, free agents; buyouts in L3) are agreed in **talks**
+on one screen (reference sheet: "Promises" and "Terms"). The player negotiates himself; his
+**patience** plays the part FM gives the agent. Interest and demand still come from §7.1.
+
+1. **Stage 1, promises.** He states the **role** he wants (from his standing in your squad and his
+   ambition) and you agree a role, his position, the contract start and, optionally, a minutes
+   promise. A smaller role than he wants raises his demand (one step: +15%, two steps: +35%) or, for
+   an ambitious player two steps down, ends the talks. The screen shows how many players already hold
+   each role in your squad.
+2. **Stage 2, terms:** yearly wage, years, **signing bonus** (paid this season), **yearly raise**
+   (0–8%), and bonuses and clauses: **playoff bonus**, **release clause** (budget system; players at
+   smaller clubs ask for one), **team option** or **player option** on the last year (cap system).
+   Items he insists on are **locked**.
+3. **His answer to a proposal:** he values the whole package (wage × years + signing bonus + raises +
+   half the expected bonuses) against his demand over the same years. At or above it: he accepts.
+   Close: a **counter-offer in words** that moves towards his ask and offers a trade ("I'd take $2.6M
+   with a bigger signing bonus"). Far below (under 85% of his demand): no, and it costs extra
+   patience. The likely answer is shown before you propose.
+4. **Patience:** 3–5 proposals (more for professional players, fewer for short-tempered ones). A
+   proposal below his ask costs 1; a lowball (under 85%) costs 2. At zero he **walks away** and won't
+   talk to you again for 30 days (or this window). You can walk away too.
+5. **"Assistant: suggest an offer"** fills in the cheapest package he is likely to accept.
+6. **Money:** the screen shows what the deal leaves of your budget or cap room this season and next;
+   the money rules of §7.0 and GAME_FLOW §4 apply. AI clubs use the same answers without the screen.
+
 ---
 
 ## 8. Trades and transfers
@@ -698,6 +783,21 @@ starting free-agent pool.
 
 Each slice is designed in detail, built on its own branch, tested (unit tests + world lab),
 **played**, and merged before the next one.
+
+**New order from 29 Nov 2026: "life" first.** After playing W2b the owner found the world boring:
+negotiations not realistic, no recruiting during the season, players without personality, no
+training. The next slices bring life, one at a time, each built screen by screen from approved
+mockups and played before the next. The slices below them stay the content reference; their parts
+move into these:
+
+| Slice | What | Takes from |
+|---|---|---|
+| **L1 Players are people** (`briefs/L1.md`) | Personality in words, squad roles, morale with reasons, relationship, promises, player chats, team meetings, the assistant's report, FM-style contract talks (§2.1, §2.3, §7.4) | W3 (morale, promises, chats), W5 (negotiation, clauses) |
+| **L2 Training and growth** | The 21 attributes (E1), weekly training and individual focus, development and ageing you can see, retirements and youth, injuries, fatigue and rest | E1, W3, W4 (academies, draft) |
+| **L3 A market all year** | Transfer windows, AI bids for your players and yours for theirs, buyouts and release clauses, trades and deadline day (America), free agents during the season, transfer requests | W5, W6 |
+| **L4 Know your opponent** | Opponent report, match preparation, a full tactics screen, scouting by region and shortlist | W8, SPEC.md §6–7 |
+
+Then W7 (the club) and W9 (living world). The original plan:
 
 | Slice | What | Playable when done |
 |---|---|---|
