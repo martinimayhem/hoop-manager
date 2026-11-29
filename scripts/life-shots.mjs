@@ -71,6 +71,32 @@ try {
   await page.goto(`${base}#/career/0/squad`);
   await page.locator('.cr-table').waitFor();
   await shot('squad');
+  // Part 3: a player asks to talk (Home), the chat he started, then one you start, then a team meeting.
+  await page.goto(`${base}#/career/0/home`);
+  await page.locator('.cr-inbox').waitFor();
+  await shot('home-chat-decision');
+  if (await page.locator('.cr-inbox li.decision').count()) {
+    await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: /Talk to him/ }).click();
+    await page.locator('.ds-opt').first().waitFor();
+    await shot('chat-his');
+    await page.locator('.ds-opt').first().click();
+    await shot('chat-his-answered');
+  }
+  await open(happiest, 'talk', ['Happiness']);
+  await page.getByRole('button', { name: /Talk to him/ }).click();
+  await page.locator('.ds-opt').first().waitFor();
+  await shot('chat-yours-topics');
+  await page.locator('.ds-opt', { hasText: 'Praise his form' }).click();
+  await shot('chat-yours-praise');
+  await page.locator('.ds-opt').first().click();
+  await shot('chat-yours-answered');
+  await page.goto(`${base}#/career/0/meeting`);
+  await page.locator('.ds-people').waitFor();
+  await shot('meeting');
+  if (await page.locator('.ds-opt.card').count()) {
+    await page.locator('.ds-opt.card').first().click();
+    await shot('meeting-reactions');
+  }
 } finally {
   if (errors.length) console.log('errors:', errors.slice(0, 5));
   await browser.close();

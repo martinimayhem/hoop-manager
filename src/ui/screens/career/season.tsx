@@ -232,7 +232,7 @@ export function HomeScreen({ w, nav, onPrepare, onDecision }: { w: World; nav: N
                         </>
                       )}
                     </span>
-                    {d && !d.done && onDecision && (
+                    {d && !d.done && d.kind === 'newContract' && onDecision && (
                       <span className="cr-inbox-actions">
                         <button className="cr-chip link" onClick={() => onDecision(index, 'refuse')}>
                           Refuse
@@ -242,7 +242,15 @@ export function HomeScreen({ w, nav, onPrepare, onDecision }: { w: World; nav: N
                         </button>
                       </span>
                     )}
-                    {d?.done && <span className="cr-sub">{d.done === 'talk' ? 'You opened talks.' : 'You refused.'}</span>}
+                    {/* He asked to talk (slice L1): answered in the chat. */}
+                    {d && !d.done && d.kind === 'chat' && (
+                      <span className="cr-inbox-actions">
+                        <button className="primary" onClick={() => nav.go({ kind: 'chat', id: d.player })}>
+                          Talk to him <NextIcon />
+                        </button>
+                      </span>
+                    )}
+                    {d?.done && <span className="cr-sub">{d.kind === 'chat' ? 'You talked to him.' : d.done === 'talk' ? 'You opened talks.' : 'You refused.'}</span>}
                   </li>
                 );
               })}

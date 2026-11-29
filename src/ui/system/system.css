@@ -626,6 +626,7 @@
 .ds-screen .ds-opt {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 2px;
   text-align: left;
   padding: 8px 14px;

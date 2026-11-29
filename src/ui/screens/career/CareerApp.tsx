@@ -519,7 +519,7 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
 
   return provide(
     <>
-      <CareerShell world={world} slot={slot} view={view} actions={{ onContinue, onSim, onPlan, onPrepare: () => go({ kind: 'prep' }), onMenu: () => void onMenu(), busy: !!busy, deals }} />
+      <CareerShell world={world} slot={slot} view={view} actions={{ onContinue, onSim, onPlan, onPrepare: () => go({ kind: 'prep' }), onMenu: () => void onMenu(), busy: !!busy, deals, onLife: commitDeal }} />
       {confirm.dialog}
       {busyBox}
     </>

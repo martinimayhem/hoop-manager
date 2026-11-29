@@ -58,7 +58,10 @@ const chats = (end.play?.inbox ?? []).filter((i) => i.decision && (i.decision as
 console.log(`seed ${seed}, your club ${end.clubs.find((c) => c.id === club)!.name}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 for (const s of snapshots) console.log(s);
 console.log(`end of season: ${shares(end)}`);
-console.log(`chats your players started: ${chats}; AI clubs: promises made ${p.made}, broken ${p.broken}`);
+const per = Object.values(end.play?.chats ?? {});
+const clubs = end.clubs.length;
+console.log(`chats players started: ${per.reduce((a, b) => a + b, 0)} in ${clubs} clubs, ${(per.reduce((a, b) => a + b, 0) / clubs).toFixed(1)} a club (most ${Math.max(0, ...per)}); yours ${chats}`);
+console.log(`AI clubs: promises made ${p.made}, broken ${p.broken}`);
 // What weighs on the unhappy (low and very low): each reason's share of them, and its average.
 const why = new Map<string, { n: number; sum: number }>();
 let unhappy = 0;

@@ -216,6 +216,9 @@ export class LifeContext {
   }
 }
 
+/** A sentence's first letter in lower case (names keep their capitals). */
+export const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
 export const promiseWhat = (p: LifePromise, w?: World): string => {
   switch (p.kind) {
     case 'role':
@@ -271,8 +274,8 @@ export function moraleView(w: World, wp: WorldPlayer, ctx: LifeContext = new Lif
 
   // Promises: each kept one while it lasts; a broken one for six months.
   for (const p of life.promises) {
-    if (p.state === 'kept') reasons.push({ key: 'promise', value: t.promiseKept, text: `Pleased you are keeping your promise: ${promiseWhat(p, w).toLowerCase()}` });
-    if (p.state === 'broken') reasons.push({ key: 'promise', value: t.promiseBroken, text: `Angry that you broke your promise: ${promiseWhat(p, w).toLowerCase()}` });
+    if (p.state === 'kept') reasons.push({ key: 'promise', value: t.promiseKept, text: `Pleased you are keeping your promise: ${lowerFirst(promiseWhat(p, w))}` });
+    if (p.state === 'broken') reasons.push({ key: 'promise', value: t.promiseBroken, text: `Angry that you broke your promise: ${lowerFirst(promiseWhat(p, w))}` });
   }
 
   // Loyalty to his club.
@@ -340,10 +343,10 @@ export function checkPromise(w: World, wp: WorldPlayer, p: LifePromise, now: num
     if (!g || g.off) return { p: null, rel: 0, broke: false };
     if (!g.score) return { p, rel: 0, broke: false };
     const started = !!w.play?.boxes[g.id]?.some((side) => side.starters.includes(wp.p.id));
-    if (started) return { p: null, rel: t.relPromiseKept, broke: false, event: { at: now, text: `You kept your promise: ${what.toLowerCase()}`, good: true, kind: 'promise' } };
-    return { p: { ...p, state: 'broken', until: now + t.brokenDays, note: 'he did not start' }, rel: t.relPromiseBroken, broke: true, event: { at: now, text: `You broke your promise: ${what.toLowerCase()}`, good: false, kind: 'promise' } };
+    if (started) return { p: null, rel: t.relPromiseKept, broke: false, event: { at: now, text: `You kept your promise: ${lowerFirst(what)}`, good: true, kind: 'promise' } };
+    return { p: { ...p, state: 'broken', until: now + t.brokenDays, note: 'he did not start' }, rel: t.relPromiseBroken, broke: true, event: { at: now, text: `You broke your promise: ${lowerFirst(what)}`, good: false, kind: 'promise' } };
   }
-  if (now >= p.until) return { p: null, rel: t.relPromiseKept, broke: false, event: { at: now, text: `You kept your promise: ${what.toLowerCase()}`, good: true, kind: 'promise' } };
+  if (now >= p.until) return { p: null, rel: t.relPromiseKept, broke: false, event: { at: now, text: `You kept your promise: ${lowerFirst(what)}`, good: true, kind: 'promise' } };
   if (now < p.from) return { p, rel: 0, broke: false };
   const recent = recentOf(w, wp.p.id);
   if (!recent.length) return { p, rel: 0, broke: false };
@@ -351,7 +354,7 @@ export function checkPromise(w: World, wp: WorldPlayer, p: LifePromise, now: num
   if (r.met) return { p: { ...p, state: 'kept', misses: 0, note: r.note }, rel: 0, broke: false };
   const misses = p.misses + 1;
   if (misses >= t.missesToBreak)
-    return { p: { ...p, state: 'broken', misses, until: now + t.brokenDays, note: r.note }, rel: t.relPromiseBroken, broke: true, event: { at: now, text: `You broke your promise: ${what.toLowerCase()}`, good: false, kind: 'promise' } };
+    return { p: { ...p, state: 'broken', misses, until: now + t.brokenDays, note: r.note }, rel: t.relPromiseBroken, broke: true, event: { at: now, text: `You broke your promise: ${lowerFirst(what)}`, good: false, kind: 'promise' } };
   return { p: { ...p, state: 'risk', misses, note: r.note }, rel: 0, broke: false };
 }
 

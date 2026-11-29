@@ -185,7 +185,8 @@ export const MEETING = {
   /** Each tone's value in each mood. */
   confident: { positive: 6, encourage: 3, challenge: 2 },
   steady: { positive: 3, encourage: 4, challenge: 3 },
-  struggling: { positive: -3, encourage: 6, challenge: 4 },
+  /** The wrong tone falls flat (spec): nothing, not harm. */
+  struggling: { positive: 0, encourage: 6, challenge: 4 },
   /** Players unhappy with their own minutes take a positive meeting at this share. */
   leftOut: 0.3,
   /** A challenge: professional players +, ambitious +, hot tempers this instead. */

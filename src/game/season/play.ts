@@ -19,7 +19,8 @@ import { buildSchedule, mix } from './schedule';
 import { advancePost, compLabel, isKeyGame } from './post';
 import { BIG_LEAGUE, STAT_KEYS, type BoxLine, type BoxSide, type InboxItem, type SeasonGame, type SeasonPlay } from './types';
 import { answerRequest, halfway, lastYearReminder, openDecisions } from './contracts';
-import { addRecent, isLifeDay, weeklyLife } from '../life/life';
+import { addRecent, isLifeDay, weeklyLife, type WeekNews } from '../life/life';
+import { answerChatsAuto, weeklyChats } from '../life/chats';
 
 /** Players who dress for a game (GAME_FLOW §5.1). */
 export const DRESSED = 12;
@@ -326,7 +327,12 @@ export function nextDay(w: World): World {
   const p = playOf(w);
   let next = halfway({ ...w, play: { ...p, day: p.day + 1, done: false } });
   // Every Saturday: promises checked, morale moves, relationships (slice L1, WORLD_SPEC §2.1).
-  if (p.phase === 'regular' && isLifeDay(p.day + 1)) next = weeklyLife(next, w.human ? humanPlan(next) : undefined);
+  if (p.phase === 'regular' && isLifeDay(p.day + 1)) {
+    const news: WeekNews = { broken: [] };
+    next = weeklyLife(next, w.human ? humanPlan(next) : undefined, news);
+    // Players who want a word: your inbox (a decision), or their AI manager answers (slice L1 part 3).
+    next = weeklyChats(next, new Set(news.broken.map((b) => b.player)));
+  }
   return next;
 }
 
@@ -594,7 +600,7 @@ export const sideOf = (g: SeasonGame, clubId: string): Side => (g.home === clubI
 
 /**
  * Headless runs (tests, checks): advance, answering any decision on the way (your players' requests
- * for a new contract are refused), until the mode's own stop.
+ * for a new contract are refused, their requests to talk get a calm answer), until the mode's own stop.
  */
 export async function advanceAnswering(w: World, sim: (inputs: SimInput[]) => Promise<GameOutput[]> | GameOutput[], opts: AdvanceOptions = {}): Promise<{ w: World; stop: Stop }> {
   let cur = w;
@@ -602,6 +608,8 @@ export async function advanceAnswering(w: World, sim: (inputs: SimInput[]) => Pr
     const r = await advance(cur, sim, opts);
     if (r.stop !== 'decision') return r;
     cur = r.w;
-    for (const item of openDecisions(cur)) cur = answerRequest(cur, playOf(cur).inbox.indexOf(item), 'refuse');
+    for (const item of openDecisions(cur)) if (item.decision?.kind === 'newContract') cur = answerRequest(cur, playOf(cur).inbox.indexOf(item), 'refuse');
+    // Players who asked to talk get the calmest answer offered (slice L1).
+    cur = answerChatsAuto(cur);
   }
 }

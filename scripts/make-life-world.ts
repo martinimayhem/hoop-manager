@@ -11,6 +11,7 @@ import { advance, finishGameDay, humanGameToday, inputFor, outputFrom, playInput
 import { answerRequest, openDecisions } from '../src/game/season/contracts';
 import type { World } from '../src/game/world/types';
 import { promise, rankRoles } from '../src/game/life/life';
+import { answerChatsAuto } from '../src/game/life/chats';
 
 const out = process.argv[2] ?? 'frames/life-world.json';
 const seed = Number(process.argv[3] ?? 7);
@@ -31,7 +32,12 @@ let promised = false;
 while (playOf(w).phase !== 'review' && (playOf(w).day < until || !playOf(w).done)) {
   const r = await advance(w, simulateInputs, { mode: 'continue' });
   w = r.w;
-  if (r.stop === 'decision') for (const item of openDecisions(w)) w = answerRequest(w, playOf(w).inbox.indexOf(item), 'refuse');
+  if (r.stop === 'decision') {
+    // A player who asked to talk in the last two weeks: kept open (the inbox decision and the chat to show).
+    if (playOf(w).day >= until - 14 && openDecisions(w).some((i) => i.decision?.kind === 'chat')) break;
+    for (const item of openDecisions(w)) if (item.decision?.kind === 'newContract') w = answerRequest(w, playOf(w).inbox.indexOf(item), 'refuse');
+    w = answerChatsAuto(w);
+  }
   else if (r.stop === 'moment') w = { ...w, play: { ...playOf(w), moment: null } };
   else if (r.stop === 'gameDay') {
     const g = humanGameToday(w)!;

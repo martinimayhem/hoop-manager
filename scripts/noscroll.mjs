@@ -204,10 +204,20 @@ function scrollers() {
 
 const button = (page, re) => page.getByRole('button', { name: re }).first();
 
-/** Continue, after answering (refusing) any decision that blocks it: "Respond" takes you Home first. */
+/** Answers the first open decision on Home: a contract request is refused; a player who asked to talk gets the first answer (slice L1). */
+async function answerOne(page) {
+  const d = page.locator('.cr-inbox li.decision').first();
+  if (await d.getByRole('button', { name: 'Refuse' }).count()) return d.getByRole('button', { name: 'Refuse' }).click();
+  await d.getByRole('button', { name: /Talk to him/ }).click();
+  await page.locator('.ds-opt').first().click();
+  await page.getByRole('button', { name: /^Done$/ }).click();
+  await page.locator('.cr-nav', { hasText: 'Home' }).click();
+}
+
+/** Continue, after answering any decision that blocks it: "Respond" takes you Home first. */
 async function onward(page) {
   for (let i = 0; i < 10 && (await page.locator('.cr-inbox li.decision').count()); i++) {
-    await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: 'Refuse' }).click();
+    await answerOne(page);
     await page.waitForTimeout(150);
   }
   await page.locator('.cr-continue-top').click();
@@ -263,6 +273,36 @@ const journeys = {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(600);
     await check('life: squad (morale faces)');
+    // Part 3: a player who asked to talk (Home), his chat before and after, one you start, a team meeting.
+    await page.goto(`${base}#/career/0/home`);
+    await page.locator('.cr-inbox').waitFor();
+    await check('life: home (a player asks to talk)');
+    if (await page.locator('.cr-inbox li.decision').count()) {
+      await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: /Talk to him/ }).click();
+      await page.locator('.ds-opt').first().waitFor();
+      await check('life: chat he started');
+      await page.locator('.ds-opt').last().click();
+      await check('life: chat he started (answered)');
+    }
+    const free = roster.find((id) => !w.play.inbox.some((i) => i.decision?.player === id)) ?? roster[0];
+    await page.goto(`${base}#/career/0/chat/${encodeURIComponent(free)}`);
+    await page.locator('.ds-opt').first().waitFor();
+    await check('life: chat you start (topics)');
+    for (const topic of ['Discuss his role', 'Criticise his form']) {
+      // Away and back, so the chat starts again at its topics.
+      await page.goto(`${base}#/career/0/squad`);
+      await page.locator('.cr-table').waitFor();
+      await page.goto(`${base}#/career/0/chat/${encodeURIComponent(free)}`);
+      await page.locator('.ds-opt', { hasText: topic }).click();
+      await check(`life: chat you start · ${topic.toLowerCase()}`);
+    }
+    await page.goto(`${base}#/career/0/meeting`);
+    await page.locator('.ds-people').waitFor();
+    await check('life: team meeting');
+    if (await page.locator('.ds-opt.card').count()) {
+      await page.locator('.ds-opt.card').last().click();
+      await check('life: team meeting (reactions)');
+    }
   },
   async menu(page, check) {
     await page.goto(base);
@@ -589,7 +629,7 @@ const journeys = {
     await page.locator('.mk').waitFor();
     await check('offseason: contracts');
     for (let i = 0; i < 8 && !(await page.locator('.cr-nav.on', { hasText: 'Home' }).count()); i++) {
-      if (await page.locator('.cr-inbox li.decision').count()) await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: 'Refuse' }).click();
+      if (await page.locator('.cr-inbox li.decision').count()) await answerOne(page);
       await page.locator('.cr-continue-top').click();
       await page.waitForTimeout(300);
       if (await page.getByRole('alertdialog').count()) await page.getByRole('alertdialog').getByRole('button', { name: /Continue|Auto-fill/ }).click();

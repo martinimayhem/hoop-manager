@@ -23,6 +23,7 @@ import { useNav, type Route } from '../../nav';
 import { Badge, moneyLine } from './parts';
 import { ClubPage, CompetitionsScreen, CompetitionTable, PlayerPage, SquadScreen, type Nav, type View } from './screens';
 import { GameScreen, HomeScreen, ScheduleScreen, TacticsScreen } from './season';
+import { ChatScreen, MeetingScreen } from './talk';
 import './career.css';
 
 type Item = 'home' | 'squad' | 'tactics' | 'schedule' | 'competitions' | 'club';
@@ -47,6 +48,8 @@ function itemOf(w: World, v: View): Item {
       return v.kind;
     case 'contracts':
     case 'freeagents':
+    case 'chat':
+    case 'meeting':
       return 'squad';
     case 'club':
       return v.id === w.human?.club ? 'club' : 'competitions';
@@ -123,6 +126,10 @@ export function crumbsOf(w: World, slot: number, v: View): Crumb[] {
         : [home, { label: 'Contracts', route: at(v) }];
     case 'freeagents':
       return [home, { label: 'Free agents', route: at(v) }];
+    case 'chat':
+      return [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: w.players[v.id]?.p.name ?? '?', route: at({ kind: 'player', id: v.id }) }, { label: 'Talk', route: at(v) }];
+    case 'meeting':
+      return [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: 'Team meeting', route: at(v) }];
   }
 }
 
@@ -139,6 +146,8 @@ export interface ShellActions {
   busy: boolean;
   /** Before the new season: the contract and free-agent screens' actions. */
   deals: DealActions;
+  /** A chat or a team meeting changed the world (slice L1): kept and saved. */
+  onLife: (w: World) => void;
 }
 
 export function CareerShell({ world, slot, view, actions }: { world: World; slot: number; view: View; actions: ShellActions }) {
@@ -153,6 +162,8 @@ export function CareerShell({ world, slot, view, actions }: { world: World; slot
   const nav: Nav = {
     go: (v) => app.go({ s: 'career', slot, view: v }),
   };
+  /** Leaving a chat or a meeting: back where you came from (Home when opened from nowhere). */
+  const leave = () => (app.canBack ? app.back() : app.go({ s: 'career', slot, view: { kind: 'squad' } }));
   const open = (item: Item) => app.go({ s: 'career', slot, view: item === 'club' ? { kind: 'club', id: mine.id } : { kind: item } });
 
   const comps = competitionsOf(world, mine.id);
@@ -294,6 +305,8 @@ export function CareerShell({ world, slot, view, actions }: { world: World; slot
           {view.kind === 'history' && <HistoryScreen w={world} nav={nav} />}
           {view.kind === 'contracts' && <ContractsScreen key={view.id ?? 'step'} w={world} nav={nav} actions={actions.deals} focus={view.id} />}
           {view.kind === 'freeagents' && <FreeAgentsScreen w={world} nav={nav} actions={actions.deals} />}
+          {view.kind === 'chat' && <ChatScreen key={view.id} w={world} id={view.id} onSaid={actions.onLife} onEnd={leave} />}
+          {view.kind === 'meeting' && <MeetingScreen w={world} onHeld={actions.onLife} onEnd={leave} />}
         </main>
       </div>
     </div>

@@ -405,7 +405,15 @@ async function run(w, h, part) {
   /** Answers every open decision (refuse) on Home, so Continue moves on. */
   const answerAll = async () => {
     for (let i = 0; i < 10 && (await page.locator('.cr-inbox li.decision').count()); i++) {
-      await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: 'Refuse' }).click();
+      const d = page.locator('.cr-inbox li.decision').first();
+      if (await d.getByRole('button', { name: 'Refuse' }).count()) await d.getByRole('button', { name: 'Refuse' }).click();
+      else {
+        // A player who asked to talk (slice L1): the first answer, then back Home.
+        await d.getByRole('button', { name: /Talk to him/ }).click();
+        await page.locator('.ds-opt').first().click();
+        await page.getByRole('button', { name: /^Done$/ }).click();
+        await page.locator('.cr-nav', { hasText: 'Home' }).click();
+      }
       await wait(page, 200);
     }
   };
@@ -531,6 +539,17 @@ async function run(w, h, part) {
   await page.locator('.cr-nav', { hasText: 'Schedule' }).click();
   await page.locator('.cr-table .cr-name').filter({ hasText: /\d+–\d+/ }).first().click();
   await screen('career: box score');
+  // Slice L1: the team meeting from the squad screen, and a chat from a player's Happiness tab.
+  await page.locator('.cr-nav', { hasText: 'Squad' }).click();
+  await page.locator('.cr-meeting').click();
+  await page.locator('.ds-people').waitFor();
+  await screen('career: team meeting');
+  await page.locator('.cr-nav', { hasText: 'Squad' }).click();
+  await page.locator('.cr-table .cr-name').first().click();
+  await page.getByRole('tab', { name: 'Happiness', exact: true }).click();
+  await page.getByRole('button', { name: /Talk to him|He wants to talk/ }).click();
+  await page.locator('.ds-opt').first().waitFor();
+  await screen('career: chat');
   // Simulate ahead (slice W2b): a menu, and each choice asks first.
   await page.locator('.cr-sim-end').click();
   await wait(page, 300);

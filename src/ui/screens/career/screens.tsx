@@ -21,6 +21,9 @@ import { ROLE_NAME } from '../../../game/life/types';
 import { Tabs } from '../../system';
 import { CareerTab, HappinessTab, SeasonStatsTab } from './life';
 import { ReportTab } from './report';
+import { TalkButton } from './talk';
+import { meetingClosed } from '../../../game/life/meetings';
+import { Users } from 'lucide-react';
 
 export type { View };
 
@@ -43,12 +46,20 @@ function strengthRank(w: World, club: WorldClub): string {
 export function SquadScreen({ w, club, nav }: { w: World; club: WorldClub; nav: Nav }) {
   const [tab, setTab] = useState<SquadTab>('first');
   const [view, setView] = useSquadView();
+  const inSeason = w.play?.phase === 'regular';
+  const closed = inSeason ? meetingClosed(w) : null;
   // One header row, the table, one key line: a whole squad fits every screen (GAME_FLOW §6.1a).
   return (
     <div className="cr-page">
       <div className="cr-row-head">
         <h1 title={TAB_NOTE[tab]}>Squad</h1>
         <SquadControls club={club} tab={tab} onTab={setTab} view={view} onView={setView} />
+        {/* The weekly team meeting (slice L1, WORLD_SPEC §2.1). */}
+        {inSeason && (
+          <button className="cr-chip link cr-meeting" onClick={() => nav.go({ kind: 'meeting' })} disabled={!!closed} title={closed ?? 'Talk to the whole squad (once a week)'}>
+            <Users size={16} aria-hidden="true" /> {closed ? 'Meeting held this week' : 'Team meeting'}
+          </button>
+        )}
       </div>
       <SquadTable w={w} club={club} tab={tab} view={view} onContract={(id) => nav.go({ kind: 'contracts', id })} />
     </div>
@@ -171,7 +182,7 @@ export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; na
 
       <div className="ds-screen">
         <Tabs label="Player" tabs={tabs} value={shown} onChange={setTab} />
-        {shown === 'happiness' && <HappinessTab w={w} wp={wp} />}
+        {shown === 'happiness' && <HappinessTab w={w} wp={wp} talk={<TalkButton w={w} id={wp.p.id} onTalk={() => nav.go({ kind: 'chat', id: wp.p.id })} />} />}
         {shown === 'report' && <ReportTab w={w} wp={wp} />}
         {shown === 'stats' && <SeasonStatsTab w={w} wp={wp} onGame={(g) => nav.go({ kind: 'game', id: String(g) })} />}
         {shown === 'career' && <CareerTab w={w} wp={wp} />}
