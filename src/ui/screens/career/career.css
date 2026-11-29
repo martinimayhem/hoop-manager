@@ -1216,8 +1216,13 @@
 .cr-player .cr-facts {
   gap: 7px 16px;
 }
+/* A tablet held upright: the attributes in one column beside personality and background, so the
+   Overview tab fits under the header without scrolling (slice L1's tab bar). */
 @media (max-width: 1023px) {
   .cr-player-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .cr-player .cr-attr-cols {
     grid-template-columns: minmax(0, 1fr);
   }
 }

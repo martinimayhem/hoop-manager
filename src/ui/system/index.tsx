@@ -305,6 +305,20 @@ export function Advice({ icon: I, children }: { icon: LucideIcon; children: Reac
   );
 }
 
+/** The last games as pills: his points (or DNP) and won/lost; each opens that game. */
+export function FormPills({ games, label }: { games: { pts: number | null; won: boolean; say: string; onOpen?: () => void }[]; label: string }) {
+  return (
+    <div className="ds-form" role="group" aria-label={label}>
+      {games.map((g, i) => (
+        <button key={i} className={`ds-pill ${g.won ? 'w' : 'l'} ${g.pts === null ? 'dnp' : ''}`} aria-label={g.say} title={g.say} onClick={g.onOpen} disabled={!g.onOpen}>
+          <b>{g.pts === null ? 'DNP' : g.pts}</b>
+          <small>{g.won ? 'W' : 'L'}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Pager({ page, pages, onPage, label }: { page: number; pages: number; onPage: (p: number) => void; label: string }) {
   if (pages <= 1) return null;
   return (

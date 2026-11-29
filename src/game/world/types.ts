@@ -4,6 +4,7 @@
 
 import type { Player } from '../../engine/types';
 import type { SeasonArchive, SeasonPlay } from '../season/types';
+import type { Life } from '../life/types';
 
 /** America and Europe: movement between clubs' leagues stays inside a region (WORLD_SPEC §1.2). */
 export type Region = 'america' | 'europe';
@@ -54,14 +55,14 @@ export interface Personality {
   ambition: number;
   /** Stays at his club. */
   loyalty: number;
-  /** Keeps his head (low: technical fouls, arguments). */
+  /** A hot temper: 15+ takes setbacks badly (WORLD_SPEC §2.1; owner, 29 Nov 2026: the number means a hot temper). */
   temperament: number;
 }
 
 export type Morale = 'very low' | 'low' | 'okay' | 'good' | 'superb';
 export const MORALES: Morale[] = ['very low', 'low', 'okay', 'good', 'superb'];
 
-/** A promise made to a player (WORLD_SPEC §2.1). None are made in W1. */
+/** W1's promise placeholder, never used: promises live in WorldPlayer.life (slice L1). Kept so old saves read. */
 export interface PlayerPromise {
   kind: 'playingTime' | 'role';
   /** "starter", "rotation", "first option on offence". */
@@ -92,8 +93,11 @@ export interface WorldPlayer {
   personality: Personality;
   /** 1–99: how well known he is (wage demands, interest, how easy he is to scout). */
   reputation: number;
+  /** His morale step (from life.score once L1's weekly updates run; contract interest reads it). */
   morale: Morale;
   promises: PlayerPromise[];
+  /** Morale, relationship, role, promises and talks (slice L1, WORLD_SPEC §2.1). */
+  life?: Life;
   status: PlayerStatus;
   /** His club (status 'club', 'dev' or 'academy'). */
   club?: string;

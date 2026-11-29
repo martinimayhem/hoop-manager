@@ -19,6 +19,7 @@ import { buildSchedule, mix } from './schedule';
 import { advancePost, compLabel, isKeyGame } from './post';
 import { BIG_LEAGUE, STAT_KEYS, type BoxLine, type BoxSide, type InboxItem, type SeasonGame, type SeasonPlay } from './types';
 import { answerRequest, halfway, lastYearReminder, openDecisions } from './contracts';
+import { addRecent, isLifeDay, weeklyLife } from '../life/life';
 
 /** Players who dress for a game (GAME_FLOW §5.1). */
 export const DRESSED = 12;
@@ -187,6 +188,8 @@ export function applyOutputs(w: World, outs: GameOutput[]): World {
   const stats = { ...play.stats };
   const boxes = { ...play.boxes };
   const inbox = [...play.inbox];
+  // Every first-team player's last games (slice L1: minutes, form, promises).
+  const recent = { ...(play.recent ?? {}) };
   const copied = new Set<string>();
   const human = w.human?.club;
   for (const o of outs) {
@@ -206,11 +209,12 @@ export function applyOutputs(w: World, outs: GameOutput[]): World {
         table[id] = nextTotals;
       }
     if (keepsBox(w, g)) boxes[o.id] = o.sides;
+    addRecent(recent, w, g, o.sides);
     if (human && (g.home === human || g.away === human)) {
       inbox.push({ day: g.day, kind: 'result', text: resultText(w, g, o.score, o.ot), game: o.id });
     }
   }
-  return { ...w, play: { ...play, games, stats, boxes, inbox } };
+  return { ...w, play: { ...play, games, stats, boxes, inbox, recent } };
 }
 
 function resultText(w: World, g: SeasonGame, score: [number, number], ot: boolean): string {
@@ -317,10 +321,13 @@ export function regularOver(w: World): boolean {
   return !playOf(w).games.some((g) => !g.stage && !g.score && (!human || keys.has(g.comp)));
 }
 
-/** The next day (on the halfway day: AI extensions and your players' contract requests). */
+/** The next day (on the halfway day: AI extensions and your players' contract requests; on Saturdays: the week's morale). */
 export function nextDay(w: World): World {
   const p = playOf(w);
-  return halfway({ ...w, play: { ...p, day: p.day + 1, done: false } });
+  let next = halfway({ ...w, play: { ...p, day: p.day + 1, done: false } });
+  // Every Saturday: promises checked, morale moves, relationships (slice L1, WORLD_SPEC §2.1).
+  if (p.phase === 'regular' && isLifeDay(p.day + 1)) next = weeklyLife(next, w.human ? humanPlan(next) : undefined);
+  return next;
 }
 
 /** Today's games still to play, as engine inputs (yours too, unless `withoutHuman`). */

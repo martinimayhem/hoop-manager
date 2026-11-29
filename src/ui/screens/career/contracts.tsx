@@ -749,11 +749,8 @@ function MarketScreen({ w, nav, actions, mode, focus }: { w: World; nav: Nav; ac
                             No
                           </span>
                         )}
-                        {(wp.morale === 'low' || wp.morale === 'very low') && view === 'overview' && (
-                          <span className="cr-tag warn" title={`Morale ${wp.morale}`}>
-                            Unhappy
-                          </span>
-                        )}
+                        {/* Unhappy: his morale face (GAME_FLOW §6.5: morale is a face, not a word). Shown since L1 moves morale. */}
+                        {(wp.morale === 'low' || wp.morale === 'very low') && view === 'overview' && <MoraleFace m={wp.morale} size={18} />}
                       </span>
                     </td>
                   );

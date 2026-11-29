@@ -16,6 +16,10 @@ import { SquadControls, SquadTable, TAB_NOTE, useSquadView, type SquadTab } from
 import type { CareerView as View } from '../../nav';
 import { SeasonTable } from './season';
 import { cupsOf } from '../../../game/season/post';
+import { lifeOf, personalityWords, promiseWhat, roleOf } from '../../../game/life/life';
+import { ROLE_NAME } from '../../../game/life/types';
+import { Tabs } from '../../system';
+import { CareerTab, HappinessTab, SeasonStatsTab } from './life';
 
 export type { View };
 
@@ -78,9 +82,13 @@ const PERSONALITY: [keyof World['players'][string]['personality'], string][] = [
   ['temperament', 'Temperament'],
 ];
 
-/** The player page, compact: everything fits a desktop screen without scrolling. */
+/** The player page's tabs (GAME_FLOW §6.2, slice L1): Happiness only for your first team. */
+type PlayerTab = 'overview' | 'happiness' | 'stats' | 'career' | 'contract';
+
+/** The player page: the header, then a tab bar (slice L1). Everything fits a screen without scrolling. */
 export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; nav: Nav; onRelease?: (id: string) => void }) {
   const confirm = useConfirm();
+  const [tab, setTab] = useState<PlayerTab>('overview');
   const wp = w.players[id];
   if (!wp) return <div className="cr-page">Player not found.</div>;
   const mine = isMine(w, wp);
@@ -90,7 +98,17 @@ export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; na
   const stars = playerStars(w, wp);
   const k = wp.contract;
   const cap = club?.moneySystem === 'cap';
+  const first = wp.status === 'club' && !!club;
+  const lives = mine && first;
   const origin = wp.origin.kind === 'academy' ? 'Academy graduate' : wp.origin.kind === 'college' ? 'College' : wp.origin.kind === 'star' ? 'Established star' : 'International';
+  const tabs: { id: PlayerTab; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    ...(lives ? [{ id: 'happiness' as const, label: 'Happiness' }] : []),
+    { id: 'stats', label: 'Season stats' },
+    { id: 'career', label: 'Career' },
+    { id: 'contract', label: 'Contract' },
+  ];
+  const shown = tabs.some((t) => t.id === tab) ? tab : 'overview';
   const group = (keys: string[]) =>
     ATTRIBUTE_GROUPS.filter((g) => keys.includes(g.key)).map((g) => (
       <div key={g.key} className="cr-attr-group">
@@ -102,8 +120,9 @@ export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; na
         })}
       </div>
     ));
+  const promises = lifeOf(wp).promises.filter((p) => p.state !== 'broken');
   return (
-    <div className="cr-page cr-player">
+    <div className="cr-page cr-page-fill cr-player">
       <section className="cr-card cr-player-head">
         <CareerPortrait w={w} wp={wp} size={112} />
         <div className="cr-player-id">
@@ -127,8 +146,10 @@ export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; na
             ) : (
               <span className="cr-chip">{whereIs(w, wp)}</span>
             )}
+            {first && <span className="cr-chip" title="Squad role">{ROLE_NAME[roleOf(w, wp)]}</span>}
+            {mine && <span className="cr-chip" title="Personality">{personalityWords(wp.personality)}</span>}
             <span className="cr-chip">
-              Stars vs <ScaleLink scale={stars.scale} />
+              Stars vs{' '}<ScaleLink scale={stars.scale} />
             </span>
           </div>
         </div>
@@ -146,112 +167,131 @@ export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; na
         </div>
       </section>
 
-      <div className="cr-player-grid">
-        <section className="cr-card cr-player-attrs">
-          <h2>Attributes</h2>
-          <div className="cr-attr-cols">
-            <div>{group(['physical', 'scoring'])}</div>
-            <div>
-              {group(['playmaking', 'defence'])}
-              <div className="cr-attr-group">
-                <span className="cr-label">Personality</span>
+      <div className="ds-screen">
+        <Tabs label="Player" tabs={tabs} value={shown} onChange={setTab} />
+        {shown === 'happiness' && <HappinessTab w={w} wp={wp} />}
+        {shown === 'stats' && <SeasonStatsTab w={w} wp={wp} onGame={(g) => nav.go({ kind: 'game', id: String(g) })} />}
+        {shown === 'career' && <CareerTab w={w} wp={wp} />}
+        {(shown === 'overview' || shown === 'contract') && (
+          <div className="cr-player-grid">
+            {shown === 'overview' && (
+              <section className="cr-card cr-player-attrs">
+                <h2>Attributes</h2>
+                <div className="cr-attr-cols">
+                  <div>{group(['physical', 'scoring'])}</div>
+                  <div>{group(['playmaking', 'defence'])}</div>
+                </div>
+              </section>
+            )}
+            {shown === 'overview' && (
+              <section className="cr-card">
+                <h2>Personality{mine ? ` · ${personalityWords(wp.personality)}` : ''}</h2>
                 {mine ? (
-                  PERSONALITY.map(([key, label]) => (
-                    <div key={key} className="cr-attr">
-                      <span>{label}</span>
-                      <span className="cr-attr-bar">
-                        <i style={{ width: `${(wp.personality[key] / 20) * 100}%`, background: ratingTone((wp.personality[key] / 20) * 99) }} />
-                      </span>
-                      <b>{wp.personality[key]}</b>
-                    </div>
-                  ))
+                  <div className="cr-attr-group">
+                    {PERSONALITY.map(([key, label]) => (
+                      <div key={key} className="cr-attr">
+                        <span>{label}</span>
+                        <span className="cr-attr-bar">
+                          <i style={{ width: `${(wp.personality[key] / 20) * 100}%`, background: ratingTone((wp.personality[key] / 20) * 99) }} />
+                        </span>
+                        <b>{wp.personality[key]}</b>
+                      </div>
+                    ))}
+                  </div>
                 ) : (
                   <span className="cr-sub">Unknown until he joins you.</span>
                 )}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="cr-card">
-          <div className="cr-row-head cr-contract-head">
-            <h2>Contract</h2>
-                {mine && wp.status === 'club' && (
-                  <span className="cr-contract-actions">
-                    <button className="cr-chip link" onClick={() => nav.go({ kind: 'contracts', id: wp.p.id })}>
-                      Offer new contract
-                    </button>
-                    {onRelease && (
-                      <button
-                        className="cr-chip link danger"
-                        onClick={() => {
-                          const cost = releaseCost(w, wp);
-                          const sys = cap ? 'cap' : 'wage budget';
-                          confirm.ask(
-                            {
-                              title: `Release ${wp.p.name}?`,
-                              body:
-                                cost.seasons > 0
-                                  ? `He becomes a free agent. His wage of ${money(cost.perSeason)} keeps counting against your ${sys} until his contract would have ended: ${cost.seasons === 1 ? 'this season' : `this season and ${cost.seasons - 1} more (to ${cost.to + 1})`}, ${money(cost.total)} in all.`
-                                  : 'He becomes a free agent. His contract has run out, so it costs nothing.',
-                              confirm: 'Release him',
-                              cancel: 'Keep him',
-                              danger: true,
-                            },
-                            () => {
-                              onRelease(wp.p.id);
-                              nav.go({ kind: 'squad' });
-                            },
-                          );
-                        }}
-                      >
-                        Release
-                      </button>
-                    )}
-                  </span>
-                )}
-          </div>
-          <dl className="cr-facts">
-            {k && club ? (
-              <>
-                <dt>Wage</dt>
-                <dd>{money(k.wage)} a year</dd>
-                <dt>Term</dt>
-                <dd>{contractEndText(w, k.years)}</dd>
-                {cap ? (
-                  <>
-                    <dt>Type</dt>
-                    <dd>{k.rookie ? 'Rookie scale' : wp.status === 'dev' ? 'Minimum, outside the cap' : 'Salary cap'}</dd>
-                  </>
-                ) : (
-                  <>
-                    <dt>Buyout fee</dt>
-                    <dd>{money(k.buyout ?? 0)}</dd>
-                  </>
-                )}
-                <dt>Promises</dt>
-                <dd className="muted">{wp.promises.length ? wp.promises.map((p) => p.what).join(', ') : 'None'}</dd>
-              </>
-            ) : (
-              <>
-                <dt>Contract</dt>
-                <dd className="muted">{wp.status === 'academy' ? 'Academy, none yet' : wp.status === 'free' ? 'Free agent' : 'None'}</dd>
-              </>
+                <h2>Background</h2>
+                <dl className="cr-facts">
+                  <dt>Born</dt>
+                  <dd>{wp.born}</dd>
+                  <dt>Hometown</dt>
+                  <dd>{wp.hometown}</dd>
+                  <dt>Came through</dt>
+                  <dd>{cameThrough(w, wp)}</dd>
+                  <dt>Known</dt>
+                  <dd>{wp.reputation >= 80 ? 'Everywhere' : wp.reputation >= 55 ? 'Across the league' : wp.reputation >= 30 ? 'In his league' : wp.reputation >= 12 ? 'Locally' : 'Hardly at all'}</dd>
+                </dl>
+              </section>
             )}
-          </dl>
-          {confirm.dialog}
-          <h2>Background</h2>
-          <dl className="cr-facts">
-            <dt>Born</dt>
-            <dd>{wp.born}</dd>
-            <dt>Hometown</dt>
-            <dd>{wp.hometown}</dd>
-            <dt>Came through</dt>
-            <dd>{cameThrough(w, wp)}</dd>
-            <dt>Known</dt>
-            <dd>{wp.reputation >= 80 ? 'Everywhere' : wp.reputation >= 55 ? 'Across the league' : wp.reputation >= 30 ? 'In his league' : wp.reputation >= 12 ? 'Locally' : 'Hardly at all'}</dd>
-          </dl>
-        </section>
+            {shown === 'contract' && (
+              <section className="cr-card">
+                <div className="cr-row-head cr-contract-head">
+                  <h2>Contract</h2>
+                  {mine && wp.status === 'club' && (
+                    <span className="cr-contract-actions">
+                      <button className="cr-chip link" onClick={() => nav.go({ kind: 'contracts', id: wp.p.id })}>
+                        Offer new contract
+                      </button>
+                      {onRelease && (
+                        <button
+                          className="cr-chip link danger"
+                          onClick={() => {
+                            const cost = releaseCost(w, wp);
+                            const sys = cap ? 'cap' : 'wage budget';
+                            confirm.ask(
+                              {
+                                title: `Release ${wp.p.name}?`,
+                                body:
+                                  cost.seasons > 0
+                                    ? `He becomes a free agent. His wage of ${money(cost.perSeason)} keeps counting against your ${sys} until his contract would have ended: ${cost.seasons === 1 ? 'this season' : `this season and ${cost.seasons - 1} more (to ${cost.to + 1})`}, ${money(cost.total)} in all.`
+                                    : 'He becomes a free agent. His contract has run out, so it costs nothing.',
+                                confirm: 'Release him',
+                                cancel: 'Keep him',
+                                danger: true,
+                              },
+                              () => {
+                                onRelease(wp.p.id);
+                                nav.go({ kind: 'squad' });
+                              },
+                            );
+                          }}
+                        >
+                          Release
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </div>
+                <dl className="cr-facts">
+                  {k && club ? (
+                    <>
+                      <dt>Wage</dt>
+                      <dd>{money(k.wage)} a year</dd>
+                      <dt>Term</dt>
+                      <dd>{contractEndText(w, k.years)}</dd>
+                      {cap ? (
+                        <>
+                          <dt>Type</dt>
+                          <dd>{k.rookie ? 'Rookie scale' : wp.status === 'dev' ? 'Minimum, outside the cap' : 'Salary cap'}</dd>
+                        </>
+                      ) : (
+                        <>
+                          <dt>Buyout fee</dt>
+                          <dd>{money(k.buyout ?? 0)}</dd>
+                        </>
+                      )}
+                      {first && (
+                        <>
+                          <dt>Squad role</dt>
+                          <dd>{lifeOf(wp).role ? `${ROLE_NAME[lifeOf(wp).role!]} (agreed)` : `${ROLE_NAME[roleOf(w, wp)]} (from his place in the squad)`}</dd>
+                        </>
+                      )}
+                      <dt>Promises</dt>
+                      <dd className="muted">{promises.length ? promises.map((p) => promiseWhat(p, w)).join(', ') : 'None'}</dd>
+                    </>
+                  ) : (
+                    <>
+                      <dt>Contract</dt>
+                      <dd className="muted">{wp.status === 'academy' ? 'Academy, none yet' : wp.status === 'free' ? 'Free agent' : 'None'}</dd>
+                    </>
+                  )}
+                </dl>
+                {confirm.dialog}
+              </section>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

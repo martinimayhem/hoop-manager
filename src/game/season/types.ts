@@ -75,8 +75,11 @@ export interface InboxItem {
   day: number;
   kind: 'start' | 'result' | 'end' | 'draw' | 'post' | 'news' | 'decision';
   text: string;
-  /** A message that needs your answer (GAME_FLOW §3.3): it blocks Continue until answered. */
-  decision?: { kind: 'newContract'; player: string; done?: 'talk' | 'refuse' };
+  /**
+   * A message that needs your answer (GAME_FLOW §3.3): it blocks Continue until answered. A player
+   * asking for a new contract (WORLD_SPEC §7.0), or asking to talk to you (slice L1: answered in the chat).
+   */
+  decision?: { kind: 'newContract'; player: string; done?: 'talk' | 'refuse' } | { kind: 'chat'; player: string; topic: 'minutes' | 'promise' | 'leave'; done?: 'talk' };
   /** The game it is about. */
   game?: number;
 }
@@ -112,6 +115,15 @@ export interface SeasonPlay {
   offseason?: Offseason;
   /** Contract talks during the season (WORLD_SPEC §7.0): your last offer to each player and his answer. */
   talks?: Record<string, Talk>;
+  /**
+   * Every first-team player's last games for his club this season (slice L1: minutes, form, promises):
+   * [minutes, points, rebounds, assists, started 1/0], oldest first, at most five. A game he sat out counts 0.
+   */
+  recent?: Record<string, number[][]>;
+  /** Chats players started this season, by club (slice L1: the season lab line). */
+  chats?: Record<string, number>;
+  /** Your team meetings this season (slice L1): the day of the last, and the tones so far. */
+  meeting?: { day: number; tones: ('positive' | 'encourage' | 'challenge')[] };
 }
 
 /** A season gone by (slice W2b §7): kept small. */

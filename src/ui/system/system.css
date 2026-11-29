@@ -59,29 +59,31 @@
   display: flex;
   flex-direction: column;
   gap: var(--ds-gap);
+  /* The space left in its page (a fill page's column), or the whole box it is given. */
+  flex: 1 1 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
 }
-.ds-screen button,
-.ds-gallery button {
+.ds-screen button {
   font: inherit;
   color: inherit;
   text-transform: none;
   letter-spacing: normal;
   box-shadow: none;
 }
+/* Button components are scoped under .ds-screen so they win over the older screens' .cr button reset. */
 /* The older screens' global button hover (an accent border) is not part of the system. */
-.ds-tab:hover:not(:disabled):not([aria-selected='true']),
-.ds-dd-opt:hover:not(:disabled),
-.ds-dd-b:hover:not(:disabled),
-.ds-stp-b:hover:not(:disabled),
-.ds-pager button:hover:not(:disabled),
-.ds-btn-primary:hover:not(:disabled),
-.ds-btn-text:hover:not(:disabled) {
+.ds-screen .ds-tab:hover:not(:disabled):not([aria-selected='true']),
+.ds-screen .ds-dd-opt:hover:not(:disabled),
+.ds-screen .ds-dd-b:hover:not(:disabled),
+.ds-screen .ds-stp-b:hover:not(:disabled),
+.ds-screen .ds-pager button:hover:not(:disabled),
+.ds-screen .ds-btn-primary:hover:not(:disabled),
+.ds-screen .ds-btn-text:hover:not(:disabled) {
   border-color: transparent;
 }
-.ds-btn-secondary:hover:not(:disabled) {
+.ds-screen .ds-btn-secondary:hover:not(:disabled) {
   border-color: var(--ds-line);
 }
 .ds-grid {
@@ -237,7 +239,7 @@
   flex: none;
   min-width: 0;
 }
-.ds-tab {
+.ds-screen .ds-tab {
   height: var(--ds-touch);
   padding: 0 var(--ds-s4);
   color: var(--ds-text-2);
@@ -249,20 +251,20 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.ds-tab:hover {
+.ds-screen .ds-tab:hover {
   color: var(--ds-text);
 }
-.ds-tab[aria-selected='true'] {
+.ds-screen .ds-tab[aria-selected='true'] {
   color: var(--ds-text);
   border-bottom-color: var(--ds-accent);
 }
-.ds-tab:disabled {
+.ds-screen .ds-tab:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
 /* Buttons: all 44 px tall */
-.ds-btn {
+.ds-screen .ds-btn {
   height: var(--ds-touch);
   display: inline-flex;
   align-items: center;
@@ -275,32 +277,32 @@
   border: 1px solid transparent;
   cursor: pointer;
 }
-.ds-btn-primary {
+.ds-screen .ds-btn-primary {
   background: var(--ds-accent);
   color: var(--ds-accent-ink);
 }
-.ds-btn-primary:hover {
+.ds-screen .ds-btn-primary:hover {
   filter: brightness(1.08);
 }
-.ds-btn-secondary {
+.ds-screen .ds-btn-secondary {
   background: var(--ds-panel-2);
   border-color: var(--ds-line);
 }
-.ds-btn-secondary:hover {
+.ds-screen .ds-btn-secondary:hover {
   background: var(--ds-panel-3);
 }
-.ds-btn-text {
+.ds-screen .ds-btn-text {
   background: none;
   color: var(--ds-blue);
   padding: 0 10px;
 }
-.ds-btn-text:hover {
+.ds-screen .ds-btn-text:hover {
   background: var(--ds-panel-3);
 }
-.ds-btn-wide {
+.ds-screen .ds-btn-wide {
   width: 100%;
 }
-.ds-btn:disabled {
+.ds-screen .ds-btn:disabled {
   opacity: 0.45;
   cursor: default;
   filter: none;
@@ -523,7 +525,7 @@
   align-items: center;
   gap: 4px;
 }
-.ds-stp-b {
+.ds-screen .ds-stp-b {
   width: var(--ds-touch);
   height: var(--ds-touch);
   border-radius: var(--ds-radius);
@@ -533,10 +535,10 @@
   place-items: center;
   cursor: pointer;
 }
-.ds-stp-b:hover {
+.ds-screen .ds-stp-b:hover {
   background: var(--ds-line);
 }
-.ds-stp-b:disabled {
+.ds-screen .ds-stp-b:disabled {
   opacity: 0.4;
   cursor: default;
 }
@@ -560,7 +562,7 @@
   position: relative;
   display: inline-block;
 }
-.ds-dd-b {
+.ds-screen .ds-dd-b {
   height: var(--ds-touch);
   min-width: 170px;
   display: inline-flex;
@@ -592,7 +594,7 @@
   top: auto;
   bottom: calc(100% + 4px);
 }
-.ds-dd-opt {
+.ds-screen .ds-dd-opt {
   height: var(--ds-touch);
   text-align: left;
   padding: 0 12px;
@@ -602,13 +604,13 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.ds-dd-opt:hover,
-.ds-dd-opt[aria-selected='true'] {
+.ds-screen .ds-dd-opt:hover,
+.ds-screen .ds-dd-opt[aria-selected='true'] {
   background: var(--ds-panel-3);
 }
 
 /* An answer to choose (a chat answer, a meeting line): its words, then its likely effect */
-.ds-opt {
+.ds-screen .ds-opt {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -622,25 +624,25 @@
   cursor: pointer;
   width: 100%;
 }
-.ds-opt:hover:not(:disabled) {
+.ds-screen .ds-opt:hover:not(:disabled) {
   border-color: var(--ds-accent);
 }
-.ds-opt:disabled {
+.ds-screen .ds-opt:disabled {
   cursor: default;
   opacity: 0.55;
 }
-.ds-opt.chosen {
+.ds-screen .ds-opt.chosen {
   border-color: var(--ds-accent);
   background: var(--ds-accent-soft);
   opacity: 1;
 }
-.ds-opt.card {
+.ds-screen .ds-opt.card {
   padding: 14px;
   min-height: 88px;
   justify-content: flex-start;
   line-height: 1.45;
 }
-.ds-opt .eff {
+.ds-screen .ds-opt .eff {
   font-weight: 600;
 }
 
@@ -700,6 +702,20 @@
   color: var(--ds-text);
   background: rgba(255, 122, 26, 0.1);
   box-shadow: inset 3px 0 0 var(--ds-accent);
+}
+
+/* Two equal columns inside a panel (pros | cons) */
+.ds-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+/* Stars with a label beside them (the report) */
+.ds-starline {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
 }
 
 /* Person chip: a face and a name (the meeting's squad) */
@@ -802,9 +818,54 @@
 .ds-tbl td:last-child {
   padding-right: 0;
 }
+.ds-tbl th.l,
+.ds-tbl td.l {
+  text-align: left;
+}
 .ds-tbl tr.total td {
   font-weight: 700;
   border-bottom: 0;
+}
+
+/* Form pills: the last games, points and won/lost (the reference sheet's "Last 5") */
+.ds-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ds-screen .ds-pill {
+  width: var(--ds-touch);
+  height: var(--ds-touch);
+  border-radius: 6px;
+  background: var(--ds-panel-2);
+  border: 1px solid var(--ds-line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  padding: 0;
+  cursor: pointer;
+}
+.ds-screen .ds-pill:hover:not(:disabled) {
+  border-color: var(--ds-text-2);
+}
+.ds-pill b {
+  font-size: 16px;
+}
+.ds-pill small {
+  font-size: 14px;
+  font-weight: 700;
+}
+.ds-pill.w small {
+  color: var(--ds-good);
+}
+.ds-pill.l small {
+  color: var(--ds-bad);
+}
+.ds-pill.dnp b {
+  color: var(--ds-muted);
+  font-size: 14px;
 }
 
 /* Pager */
@@ -814,7 +875,7 @@
   gap: 4px;
   color: var(--ds-muted);
 }
-.ds-pager button {
+.ds-screen .ds-pager button {
   width: var(--ds-touch);
   height: var(--ds-touch);
   display: grid;
@@ -825,10 +886,10 @@
   border: 0;
   cursor: pointer;
 }
-.ds-pager button:hover:not(:disabled) {
+.ds-screen .ds-pager button:hover:not(:disabled) {
   background: var(--ds-panel-2);
 }
-.ds-pager button:disabled {
+.ds-screen .ds-pager button:disabled {
   opacity: 0.35;
   cursor: default;
 }
@@ -844,8 +905,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-/* Tablet portrait: three columns become one row of two plus a full row, never a scroll */
-@media (max-width: 1100px) {
+/* Tablet portrait: three columns become one row of two plus a full row (there is height to spare) */
+@media (max-width: 900px) {
   .ds-grid.cols-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

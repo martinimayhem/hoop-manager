@@ -245,7 +245,8 @@ export function SquadTable({ w, club, tab, view, onContract }: { w: World; club:
           <td className="cr-face-cell">
             <MoraleFace m={wp.morale} />
           </td>
-          <td className="muted">{k ? contractEndShort(w, k.years, !cap) : '—'}</td>
+          {/* May wrap ("2029 ·" / "3 left") so the Overview fits 768 px with a buyout column too. */}
+          <td className="muted wrap">{k ? contractEndShort(w, k.years, !cap) : '—'}</td>
           <td>{k ? money(k.wage) : '—'}</td>
           <td className="muted">{k ? (cap ? k.years : money(k.buyout ?? 0)) : '—'}</td>
         </>

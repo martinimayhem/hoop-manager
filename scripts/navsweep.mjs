@@ -697,6 +697,8 @@ async function run(w, h, part) {
   await page.locator('.cr-table .cr-name').nth(2).click();
   await page.locator('.cr-player').waitFor();
   await screen('market: player page (contract panel)');
+  // Since slice L1 the contract panel is the player page's Contract tab.
+  await page.getByRole('tab', { name: 'Contract', exact: true }).click();
   await page.getByRole('button', { name: 'Release' }).click();
   await wait(page, 300);
   checks++;

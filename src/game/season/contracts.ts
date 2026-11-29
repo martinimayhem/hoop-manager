@@ -35,6 +35,8 @@ import type {
 } from "../world/types";
 import { BL_AMERICA, BL_EUROPE } from "./post";
 import type { InboxItem, SeasonArchive } from "./types";
+import { signedLife } from "../life/sign";
+import { LIFE } from "../life/tuning";
 
 // ---------------------------------------------------------------------------
 // The numbers, in one place so they can be tuned (WORLD_SPEC §7.1, all "tune").
@@ -141,7 +143,7 @@ export const INTEREST_LABEL: Record<Interest, string> = {
   keen: "Keen",
 };
 
-type Factor = keyof typeof TUNING.weights | "own" | "morale" | "loyalty" | "refused";
+type Factor = keyof typeof TUNING.weights | "own" | "morale" | "loyalty" | "refused" | "broken";
 
 export interface InterestView {
   band: Interest;
@@ -484,6 +486,10 @@ export function interest(
     if (morale) push.push(["morale", morale]);
     push.push(["loyalty", loyal]);
     if (refused) push.push(["refused", refused]);
+    // A promise you broke is remembered at his next contract (WORLD_SPEC §2.1, slice L1).
+    const broken = wp.life?.broken?.length ? LIFE.brokenInterest : 0;
+    score += broken;
+    if (broken) push.push(["broken", broken]);
   }
   const require = requirement(w, wp, relief);
   const band: Interest =
@@ -496,7 +502,7 @@ export function interest(
           : "keen";
   const good = band === "keen" || band === "interested";
   // The reason: the factor that pushed most (own club: morale and loyalty together).
-  const main = push.filter(([k]) => k !== "morale" && k !== "loyalty" && k !== "refused");
+  const main = push.filter(([k]) => k !== "morale" && k !== "loyalty" && k !== "refused" && k !== "broken");
   const pick = main.reduce((best, x) =>
     good ? (x[1] > best[1] ? x : best) : x[1] < best[1] ? x : best,
   );
@@ -509,7 +515,7 @@ export function interest(
     band,
     score,
     require,
-    reason: wp.deal?.refused && own && !good ? "you refused his request" : reasonFor(pick[0], good, band, f.level, own, wp),
+    reason: wp.deal?.refused && own && !good ? "you refused his request" : wp.life?.broken?.length && own && !good ? "you broke a promise" : reasonFor(pick[0], good, band, f.level, own, wp),
     factors: lines,
   };
 }
@@ -548,6 +554,8 @@ function factorLine(
       return `loyal (${wp.personality.loyalty})`;
     case "refused":
       return "you refused his request";
+    case "broken":
+      return "you broke a promise";
     case "own":
       return good ? "likes the club" : "unhappy at the club";
   }
@@ -587,6 +595,7 @@ function reasonFor(
     case "morale":
     case "loyalty":
     case "refused":
+    case "broken":
       return good
         ? wp.personality.loyalty >= 12
           ? "loyal to the club"
@@ -808,10 +817,12 @@ function sign(
   contract: Contract,
 ): World {
   const id = wp.p.id;
-  const players = {
-    ...w.players,
-    [id]: { ...wp, status: "club" as const, club: clubId, contract, deal: { signed: dayStamp(w) } },
-  };
+  const signed: WorldPlayer = { ...wp, status: "club" as const, club: clubId, contract, deal: { signed: dayStamp(w) } };
+  // His life at the club (slice L1): broken promises settled by the new deal; a new club starts afresh.
+  const life = signedLife(wp, clubId);
+  if (life) signed.life = life;
+  else delete signed.life;
+  const players = { ...w.players, [id]: signed };
   const clubs = w.clubs.map((c) =>
     c.id === clubId && !c.roster.includes(id)
       ? { ...c, roster: [...c.roster, id] }
@@ -1069,8 +1080,10 @@ export function contractRequests(w: World): World {
 export function answerRequest(w: World, index: number, answer: "talk" | "refuse"): World {
   const p = w.play!;
   const item = p.inbox[index];
-  if (!item?.decision || item.decision.done) return w;
-  const inbox = p.inbox.map((x, i) => (i === index ? { ...x, decision: { ...x.decision!, done: answer } } : x));
+  // A player's request to talk (slice L1) is answered in the chat, not here.
+  if (!item?.decision || item.decision.done || item.decision.kind !== "newContract") return w;
+  const d = item.decision;
+  const inbox = p.inbox.map((x, i) => (i === index ? { ...x, decision: { ...d, done: answer } } : x));
   let next: World = { ...w, play: { ...p, inbox } };
   if (answer === "refuse") {
     const wp = next.players[item.decision.player];

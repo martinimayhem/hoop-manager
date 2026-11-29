@@ -225,7 +225,39 @@ async function loadOffseasonWorld(page) {
   }, readFileSync(WORLD_FILE, 'utf8'));
 }
 
+/** A career in the middle of its season (scripts/make-life-world.ts, slice L1), in career slot 0. */
+const LIFE_FILE = 'frames/life-world.json';
+async function loadLifeWorld(page) {
+  if (!existsSync(LIFE_FILE)) execSync(`npx tsx scripts/make-life-world.ts ${LIFE_FILE} 7 9`, { stdio: 'inherit' });
+  await page.goto(base);
+  await page.evaluate(async (text) => {
+    const saves = await import('/src/game/world/saves.ts');
+    const store = await import('/src/ui/screens/career/store.ts');
+    await saves.writeWorld(store.careerStore, 0, JSON.parse(text));
+  }, readFileSync(LIFE_FILE, 'utf8'));
+}
+
 const journeys = {
+  // Slice L1: the player page's tabs (Happiness with promises, Season stats, Career, Contract) mid-season.
+  async life(page, check) {
+    await loadLifeWorld(page);
+    const w = JSON.parse(readFileSync(LIFE_FILE, 'utf8'));
+    const roster = w.clubs.find((c) => c.id === w.human.club).roster;
+    const promised = roster.find((id) => w.players[id].life?.promises?.length) ?? roster[0];
+    await page.goto(`${base}#/career/0/player/${encodeURIComponent(promised)}`);
+    await page.locator('.cr-player-head').waitFor({ timeout: 30000 });
+    await check('life: player page · overview');
+    for (const tab of ['Happiness', 'Season stats', 'Career', 'Contract']) {
+      await page.getByRole('tab', { name: tab, exact: true }).click();
+      await check(`life: player page · ${tab.toLowerCase()}`);
+    }
+    await page.goto(`${base}#/career/0/squad`);
+    await page.locator('.cr-table').waitFor();
+    // The table fits itself to the window over a few frames (more under load).
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(600);
+    await check('life: squad (morale faces)');
+  },
   async menu(page, check) {
     await page.goto(base);
     await check('main menu');
@@ -638,6 +670,7 @@ const journeys = {
     await check('market: squad (contract row action)');
     await page.locator('.cr-table .cr-name').nth(2).click();
     await page.locator('.cr-player').waitFor();
+    await page.getByRole('tab', { name: 'Contract', exact: true }).click();
     await check('market: player page (contract panel)');
     await page.getByRole('button', { name: 'Release' }).click();
     await check('pop-up: release confirm');
