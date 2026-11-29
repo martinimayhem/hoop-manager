@@ -1,5 +1,6 @@
 import { playerRating, type BoxScore, type TeamBox } from '../../engine/stats';
 import type { Side } from '../../engine/types';
+import type { ReactNode } from 'react';
 import { Portrait, ShirtNumber } from './Portrait';
 import { useSort } from './sortable';
 
@@ -25,7 +26,7 @@ const COLS: { key: string; label: string; tip?: string; v: (s: Line['stats']) =>
 const pct = (m: number, a: number) => (a ? `${Math.round((100 * m) / a)}%` : '–');
 
 /** One team's box score. `head`: its name and score above it (off where a tab already says whose it is). */
-export function TeamTable({ t, colour, side, head = true }: { t: TeamBox; colour: string; side: Side; head?: boolean }) {
+export function TeamTable({ t, colour, side, head = true, nameOf }: { t: TeamBox; colour: string; side: Side; head?: boolean; /** The career: names as links (GAME_FLOW §6.1b rule 9). */ nameOf?: (player: TeamBox['players'][number]['player']) => ReactNode }) {
   const sorter = useSort<Line>((l, key) => {
     if (key === 'name') return l.player.name;
     if (l.stats.seconds === 0) return null; // DNP: always last
@@ -39,6 +40,7 @@ export function TeamTable({ t, colour, side, head = true }: { t: TeamBox; colour
           <span className="box-score">{t.score}</span>
         </div>
       )}
+      {sorter.sortButton}
       <table className="brk-table eq">
         <thead>
           <tr>
@@ -53,7 +55,7 @@ export function TeamTable({ t, colour, side, head = true }: { t: TeamBox; colour
                 <span className="player-cell">
                   <Portrait player={player} side={side} size={24} />
                   <ShirtNumber player={player} side={side} />
-                  {starter ? <b>{player.name}</b> : player.name}&nbsp;<span className="muted small">{player.position}</span>
+                  {starter ? <b>{nameOf ? nameOf(player) : player.name}</b> : nameOf ? nameOf(player) : player.name}&nbsp;<span className="muted small">{player.position}</span>
                 </span>
               </td>
               {s.seconds === 0 ? (

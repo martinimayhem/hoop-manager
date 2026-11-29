@@ -2,15 +2,18 @@
 // squads already (put together by the computer); each card says how strong it is, what kind of team
 // it is and who its best players are, and the chosen club's whole squad is beside them.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { composite } from '../../../engine/ratings';
 import type { Team } from '../../../engine/types';
-import { LEAGUES, type LeagueId } from '../../../game/league/leagues';
+import { leagueName, type LeagueId, type Region } from '../../../game/league/leagues';
 import { createLeague, takeOver, teamOf, type QuickLeague } from '../../../game/league/quickLeague';
 import { listSlots, summarise } from '../../../game/league/saves';
 import { Rating } from '../../components/common';
 import { browserStorage } from './storage';
-import { useConfirm } from '../../components/Confirm';
+import { TopBar } from '../../components/TopBar';
+import { SlotPicker } from '../../components/SlotPicker';
+import { NextIcon, PrevIcon } from '../../icons';
+import { useFitRows } from '../career/parts';
 
 interface Club {
   index: number;
@@ -57,37 +60,50 @@ function clubsOf(q: QuickLeague): Club[] {
   });
 }
 
-export function ClubPicker({ league, onBack, onStart }: { league: LeagueId; onBack: () => void; onStart: (q: QuickLeague, slot: number) => void }) {
+export function ClubPicker({ league, region, onStart }: { league: LeagueId; region: Region; onStart: (q: QuickLeague, slot: number) => void }) {
   // A new league each time the screen opens: new squads, a new schedule.
-  const [q] = useState(() => createLeague(league, Date.now() >>> 0));
+  const [q] = useState(() => createLeague(league, Date.now() >>> 0, region));
   const clubs = useMemo(() => clubsOf(q), [q]);
   const [pick, setPick] = useState(() => clubs.find((c) => c.rank === 4)?.index ?? 0);
   const [manager, setManager] = useState('');
   const [slots] = useState(() => listSlots(browserStorage));
   const empty = slots.findIndex((s) => s.status === 'empty');
-  const [replace, setReplace] = useState<number | null>(null);
-  const slot = empty >= 0 ? empty : replace;
+  // All slots in use: Manage asks which one to save over.
+  const [asking, setAsking] = useState(false);
   const chosen = clubs[pick];
   const roster = [...chosen.team.players].sort((a, b) => composite(b).overall - composite(a).overall);
   const st = standing(chosen.rank);
+  // The squad pages when the panel is too short for all of it (GAME_FLOW §6.1a: nothing scrolls).
+  const side = useRef<HTMLDivElement>(null);
+  const fit = useFitRows(roster.length, '.cp-roster tbody tr', pick, side);
 
-  const confirm = useConfirm();
+  const go = (slot: number) => onStart(takeOver(q, pick, manager.trim() || undefined), slot);
   const start = () => {
-    if (slot === null) return;
-    const go = () => onStart(takeOver(q, pick, manager.trim() || undefined), slot);
-    if (empty >= 0) return go();
-    const s = slots[slot];
-    const what = s.status === 'ok' ? `${summarise(s.data).club} (${summarise(s.data).league})` : 'the save';
-    confirm.ask({ title: `Replace ${what}?`, body: `Your new game goes in slot ${slot + 1}, and the game saved there is gone for good.`, confirm: 'Replace it', cancel: 'Keep it', danger: true }, go);
+    if (empty >= 0) go(empty);
+    else setAsking(true);
   };
 
   return (
     <div className="cp">
-      {confirm.dialog}
+      <TopBar crumbs={[{ label: 'New Quick League', route: { s: 'menu' } }, { label: leagueName(league, region), route: { s: 'quick-new', league, region } }]} />
+      {asking && (
+        <SlotPicker
+          heading="Save over which game?"
+          choices={slots.map((s) => ({
+            slot: s.slot,
+            title: s.status === 'ok' ? summarise(s.data).club : s.status === 'empty' ? 'Empty' : "Can't be opened",
+            detail: s.status === 'ok' ? `${summarise(s.data).league} · ${summarise(s.data).progress}` : '',
+          }))}
+          onPick={(slot) => {
+            setAsking(false);
+            go(slot);
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
       <header className="cp-bar">
-        <button onClick={onBack}>◀ Leagues</button>
         <div>
-          <h1>{LEAGUES[league].name}</h1>
+          <h1>{leagueName(league, region)}</h1>
           <span className="muted small">Choose the club you will manage. 14 matchdays against the other seven.</span>
         </div>
       </header>
@@ -129,6 +145,7 @@ export function ClubPicker({ league, onBack, onStart }: { league: LeagueId; onBa
               {chosen.rank === 1 ? 'The strongest squad in the league' : `${chosen.rank}${['th', 'st', 'nd', 'rd'][chosen.rank] ?? 'th'} strongest squad of 8`}
             </span>
           </div>
+          <div className="cp-roster-box" ref={side}>
           <table className="eq cp-roster">
             <thead>
               <tr>
@@ -141,7 +158,7 @@ export function ClubPicker({ league, onBack, onStart }: { league: LeagueId; onBa
               </tr>
             </thead>
             <tbody>
-              {roster.map((p) => (
+              {roster.slice(fit.from, fit.to).map((p) => (
                 <tr key={p.id}>
                   <td className="left">
                     {p.name} <span className="muted small">{p.archetype}</span>
@@ -155,23 +172,26 @@ export function ClubPicker({ league, onBack, onStart }: { league: LeagueId; onBa
               ))}
             </tbody>
           </table>
+          </div>
+          {fit.paged && (
+            <div className="cp-pager" role="navigation" aria-label="Pages">
+              <button disabled={fit.page === 0} onClick={() => fit.setPage(fit.page - 1)} aria-label="Previous players">
+                <PrevIcon />
+              </button>
+              <span>
+                {fit.from + 1}–{fit.to} of {roster.length}
+              </span>
+              <button disabled={fit.page >= fit.pages - 1} onClick={() => fit.setPage(fit.page + 1)} aria-label="Next players">
+                <NextIcon />
+              </button>
+            </div>
+          )}
           <label className="cp-name">
             <span>Your name (manager)</span>
             <input value={manager} maxLength={24} placeholder="optional" onChange={(e) => setManager(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && start()} />
           </label>
-          {empty < 0 && (
-            <div className="cp-replace">
-              <span className="muted small">All three save slots are in use. Save over:</span>
-              {slots.map((s) => (
-                <button key={s.slot} className={`small ${replace === s.slot ? 'active' : ''}`} onClick={() => setReplace(s.slot)} title={s.status === 'ok' ? `${summarise(s.data).club}, ${summarise(s.data).league}` : undefined}>
-                  Slot {s.slot + 1}
-                  {s.status === 'ok' ? ` · ${summarise(s.data).club}` : ''}
-                </button>
-              ))}
-            </div>
-          )}
-          <button className="primary big" disabled={slot === null} onClick={start}>
-            Manage {chosen.team.name} ▶
+          <button className="primary big" onClick={start}>
+            Manage {chosen.team.name} <NextIcon />
           </button>
         </aside>
       </div>

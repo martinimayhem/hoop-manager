@@ -2,6 +2,7 @@
 // buttons. Escape cancels, Enter confirms. `danger` for something that cannot be undone (deleting a save).
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface ConfirmOptions {
   title: string;
@@ -11,10 +12,14 @@ export interface ConfirmOptions {
   danger?: boolean;
 }
 
-/** `ask(options, then)` opens the box; `then` runs only if the player confirms. Render `dialog` somewhere on the screen. */
-export function useConfirm(): { ask: (o: ConfirmOptions, then: () => void) => void; dialog: ReactNode } {
-  const [open, setOpen] = useState<{ o: ConfirmOptions; then: () => void } | null>(null);
-  const close = () => setOpen(null);
+/** `ask(options, then, otherwise)` opens the box; `then` runs only if the player confirms, `otherwise` if not. Render `dialog` somewhere on the screen. */
+export function useConfirm(): { ask: (o: ConfirmOptions, then: () => void, otherwise?: () => void) => void; dialog: ReactNode } {
+  const [open, setOpen] = useState<{ o: ConfirmOptions; then: () => void; otherwise?: () => void } | null>(null);
+  const close = () => {
+    const otherwise = open?.otherwise;
+    setOpen(null);
+    otherwise?.();
+  };
   const yes = () => {
     const then = open?.then;
     setOpen(null);
@@ -32,7 +37,8 @@ export function useConfirm(): { ask: (o: ConfirmOptions, then: () => void) => vo
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  const dialog = open ? (
+  // On the page's own layer, so it looks the same wherever it is asked from (a card's styles never reach it).
+  const dialog = open ? createPortal(
     <div className="overlay confirm-overlay" onClick={close}>
       <div className="panel confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" onClick={(e) => e.stopPropagation()}>
         <h3 id="confirm-title">{open.o.title}</h3>
@@ -44,7 +50,8 @@ export function useConfirm(): { ask: (o: ConfirmOptions, then: () => void) => vo
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   ) : null;
-  return { ask: (o, then) => setOpen({ o, then }), dialog };
+  return { ask: (o, then, otherwise) => setOpen({ o, then, otherwise }), dialog };
 }

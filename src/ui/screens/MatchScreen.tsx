@@ -1,10 +1,11 @@
-import { VIEW_3D_KEY } from './MainMenu';
+import { SPEED_KEY, VIEW_3D_KEY } from './MainMenu';
+import { X } from 'lucide-react';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { buildBoxScore } from '../../engine/stats';
 import { defenceOptions, estimate, offenceOptions } from '../../game/clutch';
 import { Sound } from '../sound';
 import { timeoutAllowance } from '../../engine/match';
-import { DEFENCE_SCHEMES, OFFENSIVE_FOCI, TEMPOS, type GamePlan, type PossessionCalls, type Side, type Team } from '../../engine/types';
+import { DEFENCE_SCHEMES, OFFENSIVE_FOCI, TEMPOS, type GamePlan, type MatchRules, type MatchState, type PossessionCalls, type Side, type Team } from '../../engine/types';
 import type { Controller } from '../../game/draft';
 import type { Setup } from '../App';
 import { BoxScoreTables } from '../components/BoxScoreTable';
@@ -16,7 +17,11 @@ import { CourtOverlays, Gamecast, PlayByPlay } from '../components/Gamecast';
 import { CANVAS_H, CANVAS_W, CourtRenderer } from '../court/render';
 import { courtDots } from '../court/dots';
 import { DEFENCE_INFO, OFFENCE_INFO, TEAM_COLOURS, TEMPO_INFO, clockString, periodLabel } from '../labels';
-import { ARGUE_SECONDS, LiveMatch, type TeamView } from '../match/controller';
+import { ARGUE_SECONDS, LiveMatch, type Speed, type TeamView } from '../match/controller';
+import { TopBar, type Crumb } from '../components/TopBar';
+import { useConfirm } from '../components/Confirm';
+import { useNav } from '../nav';
+import { NextIcon, PlayIcon, PauseIcon, HighlightsIcon, SoundOnIcon, SoundOffIcon, Icon } from '../icons';
 
 /** The timeout key, for the player's team (the button beside the court does the same). */
 const TIMEOUT_KEY = 'q';
@@ -36,18 +41,38 @@ export function MatchScreen({
   plans,
   seed,
   onFinish,
+  onLeave,
+  crumbs,
+  humanSide = 0,
+  rules,
+  from,
+  onAbandon,
+  leaveBody = 'It is not finished: if you leave, this match is lost and not played again.',
 }: {
   setup: Setup;
   teams: [Team, Team];
   plans: [GamePlan, GamePlan];
   seed: number;
   onFinish: (m: LiveMatch) => void;
+  /** Leave the match (the Back position, labelled Leave); it asks first while the match is on. */
+  onLeave: () => void;
+  crumbs: Crumb[];
+  /** Which side you coach (a career game away from home: 1). */
+  humanSide?: Side;
+  /** The competition's rules (a career game). */
+  rules?: MatchRules;
+  /** A match already under way (Key moments' live part). */
+  from?: MatchState;
+  /** You chose to leave a match under way (a career plays the rest of it). */
+  onAbandon?: (m: LiveMatch) => void;
+  /** What leaving a match under way means here. */
+  leaveBody?: string;
 }) {
   // You (side 0) against the computer (side 1).
-  const controllers: [Controller, Controller] = ['human', 'ai'];
+  const controllers: [Controller, Controller] = humanSide === 1 ? ['ai', 'human'] : ['human', 'ai'];
   const ref = useRef<LiveMatch | null>(null);
   if (!ref.current) {
-    ref.current = new LiveMatch(teams[0], teams[1], plans, seed, controllers, setup.speed);
+    ref.current = new LiveMatch(teams[0], teams[1], plans, seed, controllers, setup.speed, rules, from);
     // ?debugTravels in the address logs every player who walks with the ball in his hands.
     ref.current.debugTravels = new URLSearchParams(window.location.search).has('debugTravels');
   }
@@ -80,6 +105,15 @@ export function MatchScreen({
     return () => ro.disconnect();
   }, []);
   const [seenTip, setSeenTip] = useState(-1);
+  // The speed chosen here is the next match's too (there is no setting on the main menu).
+  const setSpeed = (s: Speed) => {
+    m.setSpeed(s);
+    try {
+      localStorage.setItem(SPEED_KEY, s);
+    } catch {
+      /* this match only */
+    }
+  };
   const [muted, setMuted] = useState(sound.muted);
   /** Paused because the player switched away; they continue from the overlay. */
   const [away, setAway] = useState(false);
@@ -257,19 +291,56 @@ export function MatchScreen({
         e.preventDefault();
         m.togglePause();
       }
+      if (e.key === 'Escape' && showBox) {
+        e.preventDefault();
+        setShowBox(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const humanSides = ([0, 1] as const).filter((s) => controllers[s] === 'human');
-  // Twice as sensitive as the effect itself, so that a run shows: an 8-0 run is about a quarter of the
+  // Leaving a match under way loses it: every way out (Leave, the menu, the browser's back, Escape)
+  // asks first, with the match paused while it asks (GAME_FLOW §6.1b).
+  const nav = useNav();
+  const leaveBox = useConfirm();
+  useEffect(() => {
+    nav.setGuard(
+      () =>
+        new Promise<boolean>((resolve) => {
+          if (m.phase === 'final') return resolve(true);
+          const wasPaused = m.paused;
+          if (!m.paused && m.phase === 'playing') m.togglePause();
+          rerender();
+          leaveBox.ask(
+            { title: 'Leave the match?', body: leaveBody, confirm: 'Leave the match', cancel: 'Keep playing', danger: true },
+            () => {
+              onAbandon?.(m);
+              resolve(true);
+            },
+            () => {
+              if (!wasPaused && m.paused) m.togglePause();
+              rerender();
+              resolve(false);
+            },
+          );
+        }),
+    );
+    return () => nav.setGuard(null);
+    // The guard is set once for this match.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m]);
+
+  const humanSides = ([0, 1] as const).filter((s) => controllers[s] === 'human');  // Twice as sensitive as the effect itself, so that a run shows: an 8-0 run is about a quarter of the
   // way to the end. The engine's momentum is unchanged; this is only the needle.
   const momentumPct = 50 - Math.max(-1, Math.min(1, m.momentum * MOMENTUM_DISPLAY)) * 46;
   const humanTips = humanSides.flatMap((sd) => m.liveTips(sd)).sort((a, b) => b.id - a.id);
   const unreadTips = showFeed || roomy ? 0 : humanTips.filter((t) => t.id > seenTip).length;
 
   return (
+    <>
+    <TopBar crumbs={crumbs} leave={onLeave} />
+    {leaveBox.dialog}
     <div className="match">
       <Scoreboard m={m} controllers={controllers} />
       <div className="momentum" title="Momentum">
@@ -286,7 +357,7 @@ export function MatchScreen({
                 <div className="away-title">Paused</div>
                 <div className="muted">The game waits while you are away.</div>
                 <button className="primary" onClick={continueGame} autoFocus>
-                  ▶ Continue <kbd>Space</kbd>
+                  <PlayIcon /> Continue <kbd>Space</kbd>
                 </button>
               </div>
             </div>
@@ -301,7 +372,7 @@ export function MatchScreen({
           <CourtOverlays m={m} humanSides={humanSides} />
           {showFeed && !roomy && (
             <div className="feeds">
-              <Gamecast m={m} />
+              <Gamecast m={m} humanSides={humanSides} />
             </div>
           )}
         </div>
@@ -318,14 +389,23 @@ export function MatchScreen({
             </button>
           ))}
           <button onClick={() => m.togglePause()} disabled={m.phase !== 'playing'}>
-            {m.paused ? '▶ Resume' : '⏸ Pause'} <kbd>Space</kbd>
+            {m.paused ? (
+              <>
+                <PlayIcon /> Resume
+              </>
+            ) : (
+              <>
+                <PauseIcon /> Pause
+              </>
+            )}{' '}
+            <kbd>Space</kbd>
           </button>
           <div className="spacer" />
           <span className="muted small">Speed</span>
-          <button className={`small ${m.speed === 'normal' ? 'active' : ''}`} onClick={() => m.setSpeed('normal')}>
+          <button className={`small ${m.speed === 'normal' ? 'active' : ''}`} onClick={() => setSpeed('normal')}>
             Normal
           </button>
-          <button className={`small ${m.speed === 'fast' ? 'active' : ''}`} onClick={() => m.setSpeed('fast')}>
+          <button className={`small ${m.speed === 'fast' ? 'active' : ''}`} onClick={() => setSpeed('fast')}>
             Fast
           </button>
           <button
@@ -333,7 +413,7 @@ export function MatchScreen({
             title="Show only the best plays: 3 in each of the first three quarters, 5 in the fourth. The rest is played out instantly. A close finish is always shown."
             onClick={() => m.toggleHighlights()}
           >
-            ★ Highlights
+            <HighlightsIcon /> Highlights
           </button>
           <button
             className="small"
@@ -359,7 +439,7 @@ export function MatchScreen({
               setMuted(!muted);
             }}
           >
-            {muted ? '🔇' : '🔊'}
+            {muted ? <SoundOffIcon /> : <SoundOnIcon />}
           </button>
           {!roomy && (
             <button
@@ -376,7 +456,7 @@ export function MatchScreen({
         </div>
         {/* Below the court, where there is room: team stats, game leaders and the assistant, always in view. */}
         <div className="match-info" ref={infoRef}>
-          {roomy && <Gamecast m={m} />}
+          {roomy && <Gamecast m={m} humanSides={humanSides} />}
         </div>
       </div>
       <TeamPanel m={m} side={1} view={m.view[1]} human={controllers[1] === 'human'} />
@@ -405,7 +485,7 @@ export function MatchScreen({
               {Math.abs(m.score[0] - m.score[1])}
             </div>
             <button className="primary" onClick={() => onFinish(m)}>
-              See the result ▶
+              See the result <NextIcon />
             </button>
           </div>
         </div>
@@ -413,18 +493,21 @@ export function MatchScreen({
 
       {showBox && (
         <div className="overlay" onClick={() => setShowBox(false)}>
-          <div className="panel modal" onClick={(e) => e.stopPropagation()}>
+          <div className="panel modal" role="dialog" aria-label="Box score" onClick={(e) => e.stopPropagation()}>
             <div className="row">
               <h2>Box score</h2>
               <span className="muted small">(as of the last completed possession)</span>
               <div className="spacer" />
-              <button onClick={() => setShowBox(false)}>Close</button>
+              <button className="brk-close" onClick={() => setShowBox(false)} aria-label="Close the box score" title="Close">
+                <X size={20} aria-hidden="true" />
+              </button>
             </div>
             <BoxScoreTables box={buildBoxScore(m.s)} />
           </div>
         </div>
       )}
     </div>
+    </>
   );
 }
 
@@ -489,6 +572,8 @@ function TeamPanel({ m, side, view, human }: { m: LiveMatch; side: Side; view: T
   const team = m.s.teams[side].team;
   const colour = side === 0 ? 'var(--home)' : 'var(--away)';
   const [picked, setPicked] = useState<string | null>(null);
+  // Your panel shows the players or the sideline calls, so twelve tappable rows fit a tablet (GAME_FLOW §6.1a).
+  const [panelTab, setPanelTab] = useState<'players' | 'calls'>('players');
   const [error, setError] = useState<string | null>(null);
   /** The player the mouse is over: his card shows beside the panel. */
   const [hover, setHover] = useState<{ id: string; at: CardAnchor } | null>(null);
@@ -530,21 +615,25 @@ function TeamPanel({ m, side, view, human }: { m: LiveMatch; side: Side; view: T
         }}
         onMouseLeave={() => setHover((h) => (h?.id === id ? null : h))}
       >
-        <Portrait player={p} side={side} size={compact ? 30 : 40} />
+        <Portrait player={p} side={side} size={26} />
         <span className="pl-name">
           <ShirtNumber player={p} side={side} />
           {/* The name gives way before the position does. */}
           <span className="pl-n" title={p.name}>{p.name}</span>
           <span className="pl-pos muted">{p.position}</span>
-          {goingOut && <span className="pending">⬇ out</span>}
-          {comingIn && <span className="pending">⬆ in</span>}
+          {goingOut && <span className="pending">
+              <Icon name="down" /> out
+            </span>}
+          {comingIn && <span className="pending">
+              <Icon name="up" /> in
+            </span>}
         </span>
         <span className="pl-sub">
           <EnergyBar energy={v.energy} width={compact ? 30 : 88} />
           <span className="mins muted">{Math.floor(v.seconds / 60)}′</span>
         </span>
         <span className="fouls">
-          {v.ejected ? 'EJECTED' : v.fouledOut ? 'OUT' : '●'.repeat(v.fouls)}
+          {v.ejected ? 'EJECTED' : v.fouledOut ? 'OUT' : Array.from({ length: v.fouls }, (_, i) => <span key={i} className="foul-dot" />)}
           {!v.fouledOut && v.technicals > 0 && <span className="bad"> T</span>}
         </span>
       </div>
@@ -556,38 +645,49 @@ function TeamPanel({ m, side, view, human }: { m: LiveMatch; side: Side; view: T
     <div className="panel team-panel" style={{ ['--team' as string]: colour }}>
       <div className="tp-banner">{team.name}</div>
       {human && (
+        <div className="tp-tabs" role="tablist">
+          <button role="tab" aria-selected={panelTab === 'players'} className={panelTab === 'players' ? 'on' : ''} onClick={() => setPanelTab('players')}>
+            Players
+          </button>
+          <button role="tab" aria-selected={panelTab === 'calls'} className={panelTab === 'calls' ? 'on' : ''} onClick={() => setPanelTab('calls')}>
+            Sideline calls{m.queuedTactics[side] ? ' ·' : ''}
+          </button>
+        </div>
+      )}
+      {human && panelTab === 'calls' && (
         <div className="tactics-bar">
-          <h3 style={{ color: colour, margin: 0 }}>Sideline calls</h3>
           <select value={planned.offence} disabled={!canAct} onChange={(e) => m.queueTactics(side, { offence: e.target.value as GamePlan['offence'] })}>
             {OFFENSIVE_FOCI.map((o) => (
               <option key={o} value={o}>
-                {OFFENCE_INFO[o].icon} Attack: {OFFENCE_INFO[o].label}
+                Attack: {OFFENCE_INFO[o].label}
               </option>
             ))}
           </select>
           <select value={planned.defence} disabled={!canAct} onChange={(e) => m.queueTactics(side, { defence: e.target.value as GamePlan['defence'] })}>
             {DEFENCE_SCHEMES.map((d) => (
               <option key={d} value={d}>
-                {DEFENCE_INFO[d].icon} Defence: {DEFENCE_INFO[d].label}
+                Defence: {DEFENCE_INFO[d].label}
               </option>
             ))}
           </select>
           <select value={planned.tempo} disabled={!canAct} onChange={(e) => m.queueTactics(side, { tempo: e.target.value as GamePlan['tempo'] })}>
             {TEMPOS.map((t) => (
               <option key={t} value={t}>
-                {TEMPO_INFO[t].icon} Tempo: {TEMPO_INFO[t].label}
+                Tempo: {TEMPO_INFO[t].label}
               </option>
             ))}
           </select>
-          {m.queuedTactics[side] && <div className="pending">⏳ Changes at the next dead ball</div>}
+          {m.queuedTactics[side] && <div className="pending">
+              <Icon name="hourglass" /> Changes at the next dead ball
+            </div>}
         </div>
       )}
-      {human && (
-        <div style={{ marginTop: 8 }}>
+      {panelTab === 'players' && human && (
+        <div className="tp-subs">
           {picked && <div className="swap-hint active">{nameOf(picked)} selected: now click who swaps with them.</div>}
           {m.queuedSubs[side].map((q) => (
             <div key={q.outId + q.inId} className="pending">
-              ⇄ {nameOf(q.inId)} in for {nameOf(q.outId)}: at the next dead ball
+              <Icon name="swap" /> {nameOf(q.inId)} in for {nameOf(q.outId)}: at the next dead ball
             </div>
           ))}
           {m.queuedSubs[side].length > 0 && (
@@ -598,12 +698,16 @@ function TeamPanel({ m, side, view, human }: { m: LiveMatch; side: Side; view: T
           {error && <div className="bad small">{error}</div>}
         </div>
       )}
-      <h3 style={{ color: colour, marginTop: 6 }} title={human ? 'Substitute: click a player on court, then one on the bench' : undefined}>
-        On court
-      </h3>
-      {view.lineup.map((id) => row(id))}
-      <h3 style={{ marginTop: 6 }}>Bench</h3>
-      {bench.map((id) => row(id, true))}
+      {panelTab === 'players' && (
+        <>
+          <h3 className="tp-head" style={{ color: colour }}>
+            On court{human ? ' · tap two to swap' : ''}
+          </h3>
+          {view.lineup.map((id) => row(id, true))}
+          <h3 className="tp-head">Bench</h3>
+          {bench.map((id) => row(id, true))}
+        </>
+      )}
       {hover && view.players[hover.id] && (
         <PlayerCard
           player={team.players.find((p) => p.id === hover.id)!}
@@ -683,7 +787,7 @@ function ClutchModal({ m }: { m: LiveMatch }) {
             const best = Math.abs(o.est.points - bestPts) < 1e-9;
             return (
               <button key={o.call ?? 'none'} className={`clutch-option ${best ? 'best' : ''}`} onClick={() => m.submitClutch(role, o.call)}>
-                <span className="icon">{o.icon}</span>
+                <span className="icon"><Icon name={o.icon} /></span>
                 <b>{o.label}</b>
                 <span className="muted small">{o.detail}</span>
                 <span className="odds">

@@ -2,10 +2,11 @@
 // teams side by side, every player's line, and the tactics with the assistant's advice. Changes to
 // the five on court and the plan are made here and go in when play resumes.
 
-import { useState } from 'react';
+import { X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { composite } from '../../engine/ratings';
 import { playerRating } from '../../engine/stats';
-import { AGGRESSIONS, DEFENCE_SCHEMES, OFFENSIVE_FOCI, TEMPOS, type GamePlan, type KeyMatchup, type Player, type PlayerStats, type Side } from '../../engine/types';
+import { AGGRESSIONS, DEFENCE_SCHEMES, OFFENSIVE_FOCI, TEMPOS, type GamePlan, type KeyMatchup, type MatchState, type Player, type PlayerStats, type Side } from '../../engine/types';
 import { suggestPlan } from '../../game/ai';
 import type { Controller } from '../../game/draft';
 import { TALKS } from '../../game/teamTalk';
@@ -14,6 +15,11 @@ import type { LiveMatch } from '../match/controller';
 import { EnergyBar, RatingBadge } from './common';
 import { Portrait, ShirtNumber } from './Portrait';
 import { useSort } from './sortable';
+import { useMedia } from './useMedia';
+import { createPortal } from 'react-dom';
+import { NextIcon, CheckIcon, CrossIcon, Icon } from '../icons';
+import { Info } from 'lucide-react';
+import { PlayerAttrCard, type CardAt } from './PlayerAttrCard';
 
 const other = (s: Side): Side => (s === 0 ? 1 : 0);
 const pct = (made: number, att: number) => (att > 0 ? `${Math.round((100 * made) / att)}%` : '–');
@@ -55,11 +61,35 @@ export function BreakScreen({ m, controllers, onDone }: { m: LiveMatch; controll
   const halftime = m.phase === 'break' && m.breakQuarter === 2;
   // Redrawn as soon as the talk is given (the card and the way back), whatever else listens to the match.
   const [, redraw] = useState(0);
+  // One part at a time, so the break fits the window (GAME_FLOW §6.1a); at halftime the team talk first.
+  const talkPending = halftime && editing !== null && !m.talks[editing];
+  const [view, setView] = useState<BreakView>(talkPending ? 'talk' : 'ours');
+  const views: [BreakView, string][] = [
+    ...(halftime && editing !== null ? ([['talk', talkPending ? 'Team talk (to give)' : 'Team talk']] as [BreakView, string][]) : []),
+    ['ours', m.s.teams[us].team.name],
+    ['theirs', m.s.teams[other(us)].team.name],
+    ['stats', 'Key players & team stats'],
+    ['tactics', 'Tactics'],
+  ];
+  // A pop-up (GAME_FLOW §6.1b): the X, Escape or a tap outside go back to the game, like the button.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !valid || document.querySelector('[role="alertdialog"]')) return;
+      e.preventDefault();
+      apply();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const roster = (side: Side) => (
+    <Roster key={side} slot={slot} m={m} side={side} plan={side === editing ? drafts[side] : livePlan(side)} onChange={side === editing ? (p) => setDrafts((d) => ({ ...d, [side]: p })) : undefined} />
+  );
 
   return (
-    <div className="overlay">
-      <div className="panel modal brk">
-        <BreakHeader m={m} title={title} valid={valid} onBack={apply} talkPending={halftime && editing !== null && !m.talks[editing]} />
+    <div className="overlay" onClick={(e) => e.target === e.currentTarget && valid && apply()}>
+      <div className="panel modal brk" role="dialog" aria-label={title}>
+        <BreakHeader m={m} title={title} valid={valid} onBack={apply} talkPending={talkPending} />
         {ordered.length > 1 && (
           <div className="tabs">
             {ordered.map((s) => (
@@ -70,36 +100,40 @@ export function BreakScreen({ m, controllers, onDone }: { m: LiveMatch; controll
             ))}
           </div>
         )}
-
-        {halftime && editing !== null && <TeamTalk m={m} side={editing} onSaid={() => redraw((n) => n + 1)} />}
-
-        <div className="brk-top">
-          <KeyPlayer m={m} side={0} />
-          <TeamCompare m={m} />
-          <KeyPlayer m={m} side={1} />
+        <div className="brk-views-row">
+          <div className="brk-views" role="tablist">
+            {views.map(([v, label]) => (
+              <button key={v} role="tab" aria-selected={view === v} className={`${view === v ? 'on' : ''} ${v === 'talk' && talkPending ? 'due' : ''}`} onClick={() => setView(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {/* On a short screen the roster's hint and Sort button go here, beside the tabs. */}
+          <div className="brk-views-slot" ref={setSlot} />
         </div>
 
-        <div className="brk-rosters">
-          {([us, other(us)] as const).map((side) => (
-            <Roster
-              key={side}
-              m={m}
-              side={side}
-              plan={side === editing ? drafts[side] : livePlan(side)}
-              onChange={side === editing ? (p) => setDrafts((d) => ({ ...d, [side]: p })) : undefined}
-            />
-          ))}
-        </div>
-
-        {editing !== null ? (
-          <Tactics m={m} side={editing} plan={drafts[editing]} onChange={(p) => setDrafts((d) => ({ ...d, [editing]: p }))} />
-        ) : (
-          <div className="muted">The coaches are talking it over…</div>
+        {view === 'talk' && editing !== null && <TeamTalk m={m} side={editing} onSaid={() => redraw((n) => n + 1)} />}
+        {view === 'stats' && (
+          <div className="brk-top">
+            <KeyPlayer m={m} side={0} />
+            <TeamCompare m={m} />
+            <KeyPlayer m={m} side={1} />
+          </div>
         )}
+        {view === 'ours' && <div className="brk-rosters one">{roster(us)}</div>}
+        {view === 'theirs' && <div className="brk-rosters one">{roster(other(us))}</div>}
+        {view === 'tactics' &&
+          (editing !== null ? (
+            <Tactics m={m} side={editing} plan={drafts[editing]} onChange={(p) => setDrafts((d) => ({ ...d, [editing]: p }))} />
+          ) : (
+            <div className="muted">The coaches are talking it over…</div>
+          ))}
       </div>
     </div>
   );
 }
+
+type BreakView = 'talk' | 'ours' | 'theirs' | 'stats' | 'tactics';
 
 /** Title, the score by quarter, and the way back to the game. */
 function BreakHeader({ m, title, valid, onBack, talkPending = false }: { m: LiveMatch; title: string; valid: boolean; onBack: () => void; talkPending?: boolean }) {
@@ -139,7 +173,10 @@ function BreakHeader({ m, title, valid, onBack, talkPending = false }: { m: Live
       </table>
       <div className="spacer" />
       <button className={talkPending ? '' : 'primary'} disabled={!valid} onClick={onBack} title={talkPending ? 'You have not given your team talk yet (above).' : undefined}>
-        {talkPending ? 'Back without a team talk ▶' : 'Back to the game ▶'}
+        {talkPending ? 'Back without a team talk' : 'Back to the game'} <NextIcon />
+      </button>
+      <button className="brk-close" disabled={!valid} onClick={onBack} aria-label="Close: back to the game" title="Back to the game">
+        <X size={20} aria-hidden="true" />
       </button>
     </div>
   );
@@ -198,7 +235,7 @@ function KeyPlayer({ m, side }: { m: LiveMatch; side: Side }) {
 }
 
 /** The two teams side by side: each row a stat, with a bar that leans to whoever is ahead on it. */
-export function TeamCompare({ m }: { m: LiveMatch }) {
+export function TeamCompare({ m }: { m: { s: MatchState } }) {
   const tot = ([0, 1] as const).map((side) => {
     const t = m.s.teams[side];
     const sum = (k: keyof PlayerStats) => Object.values(t.players).reduce((a, p) => a + p.stats[k], 0);
@@ -245,11 +282,20 @@ const rate = (made: number, att: number) => (att > 0 ? made / att : 0);
  * One side's players: on court first, then the bench in sub order. With `onChange` it is the coach's
  * own team: click a player on court and one on the bench to swap them, arrows set the sub order.
  */
-function Roster({ m, side, plan, onChange }: { m: LiveMatch; side: Side; plan: GamePlan; onChange?: (p: GamePlan) => void }) {
+function Roster({ m, side, plan, onChange, slot }: { m: LiveMatch; side: Side; plan: GamePlan; onChange?: (p: GamePlan) => void; slot?: HTMLElement | null }) {
+  // A short screen: no banner over the table, its hint and Sort button sit beside the tabs instead.
+  const short = useMedia('(max-height: 800px)');
   const t = m.s.teams[side];
   const byId = new Map(t.team.players.map((p) => [p.id, p]));
   const bench = [...plan.bench, ...t.team.players.map((p) => p.id).filter((id) => !plan.starters.includes(id) && !plan.bench.includes(id))];
   const [picked, setPicked] = useState<string | null>(null);
+  // A player's attributes (your own players): on hover with a mouse, or from his (i) button.
+  const [card, setCard] = useState<CardAt | null>(null);
+  const canHover = useMedia('(hover: hover) and (pointer: fine)');
+  const rectOf = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+  };
   const set = (patch: Partial<GamePlan>) => onChange?.({ ...plan, ...patch });
   // Sorting reorders the players on court and the bench each among themselves; the sub order stays.
   const sorter = useSort<string>((id, key) => {
@@ -314,13 +360,29 @@ function Roster({ m, side, plan, onChange }: { m: LiveMatch; side: Side; plan: G
         key={id}
         className={`${onChange ? 'clickable' : ''} ${out ? 'taken' : ''} ${onCourt ? 'starter' : ''} ${picked === id ? 'selected picked-row' : ''}`}
         onClick={() => pick(id)}
-        title={out ? (ps.ejected ? 'Ejected' : 'Fouled out') : onChange ? 'Click to swap' : undefined}
+        onMouseEnter={(e) => onChange && canHover && !card?.pinned && setCard({ id, rect: rectOf(e.currentTarget), pinned: false })}
+        onMouseLeave={() => !card?.pinned && setCard(null)}
+        title={out ? (ps.ejected ? 'Ejected' : 'Fouled out') : undefined}
       >
         <td className="left">
           <span className="player-cell">
             <Portrait player={p} side={side} size={24} />
             <ShirtNumber player={p} side={side} />
             <span className="brk-name">{p.name}</span>
+            {onChange && (
+              <button
+                className="brk-info"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const tr = e.currentTarget.closest('tr')!;
+                  setCard(card?.pinned && card.id === id ? null : { id, rect: rectOf(tr), pinned: true });
+                }}
+                aria-label={`${p.name}: attributes`}
+                title="Attributes"
+              >
+                <Info size={16} aria-hidden="true" />
+              </button>
+            )}
           </span>
         </td>
         <td className="left muted">{p.position}</td>
@@ -352,11 +414,11 @@ function Roster({ m, side, plan, onChange }: { m: LiveMatch; side: Side; plan: G
             {!onCourt && (
               <>
                 <span className="muted small">{benchIndex + 1}</span>
-                <button className="tiny" onClick={() => move(id, -1)} title="Comes in earlier">
-                  ↑
+                <button className="tiny" onClick={() => move(id, -1)} title="Comes in earlier" aria-label="Comes in earlier">
+                  <Icon name="up" />
                 </button>
-                <button className="tiny" onClick={() => move(id, 1)} title="Comes in later">
-                  ↓
+                <button className="tiny" onClick={() => move(id, 1)} title="Comes in later" aria-label="Comes in later">
+                  <Icon name="down" />
                 </button>
               </>
             )}
@@ -366,14 +428,25 @@ function Roster({ m, side, plan, onChange }: { m: LiveMatch; side: Side; plan: G
     );
   };
 
+  const hint = onChange ? (picked ? `${byId.get(picked)?.name} picked: now click who swaps with him.` : 'Click a player on court, then one on the bench, to swap.') : 'Their players';
   return (
     <div className="brk-roster" style={{ ['--team' as string]: side === 0 ? 'var(--home)' : 'var(--away)' }}>
-      <div className="brk-roster-head">
-        <b>{t.team.name}</b>
-        <span className="muted small">
-          {onChange ? (picked ? `${byId.get(picked)?.name} picked: now click who swaps with him.` : 'Click a player on court, then one on the bench, to swap.') : 'Their players'}
-        </span>
-      </div>
+      {short && slot ? (
+        createPortal(
+          <>
+            <span className="muted small">{hint}</span>
+            {sorter.sortButton}
+          </>,
+          slot,
+        )
+      ) : (
+        <div className="brk-roster-head">
+          <b>{t.team.name}</b>
+          <span className="muted small">{hint}</span>
+          {sorter.sortButton}
+        </div>
+      )}
+      {card && byId.get(card.id) && <PlayerAttrCard player={byId.get(card.id) as Player} at={card} onClose={() => setCard(null)} />}
       <table className="brk-table eq">
         <thead>
           <tr>
@@ -388,8 +461,8 @@ function Roster({ m, side, plan, onChange }: { m: LiveMatch; side: Side; plan: G
             {sorter.th('fg', 'FG', { tip: 'Field goals made/attempted' })}
             {sorter.th('3p', '3P', { tip: 'Three-pointers made/attempted' })}
             {sorter.th('pf', 'PF', { tip: 'Personal fouls (6 = out); T = a technical' })}
-            {sorter.th('energy', '🔋', { tip: 'Energy: tired players play worse' })}
-            {onChange && sorter.th('sub', 'Sub', { tip: 'Sub order: who comes off the bench first', plain: true, width: 74 })}
+            {sorter.th('energy', <Icon name="battery" />, { tip: 'Energy: tired players play worse' })}
+            {onChange && sorter.th('sub', 'Sub', { tip: 'Sub order: who comes off the bench first', plain: true, width: 116 })}
           </tr>
         </thead>
         <tbody>
@@ -423,18 +496,26 @@ function Tactics({ m, side, plan, onChange }: { m: LiveMatch; side: Side; plan: 
     <div className="brk-tactics">
       <div className="brk-advice">
         <div className="row">
-          <b>🧑‍🏫 Assistant coach:</b>
+          <b>
+            <Icon name="lightbulb" /> Assistant coach:
+          </b>
           <span>
             {follows ? 'Stick with it: ' : 'I would go '}
             <b>
-              {OFFENCE_INFO[suggestion.offence].icon} {OFFENCE_INFO[suggestion.offence].label} · {DEFENCE_INFO[suggestion.defence].icon} {DEFENCE_INFO[suggestion.defence].label} ·{' '}
-              {TEMPO_INFO[suggestion.tempo].icon} {TEMPO_INFO[suggestion.tempo].label} · {AGGRESSION_INFO[suggestion.aggression].icon}{' '}
+              <Icon name={OFFENCE_INFO[suggestion.offence].icon} /> {OFFENCE_INFO[suggestion.offence].label} · <Icon name={DEFENCE_INFO[suggestion.defence].icon} /> {DEFENCE_INFO[suggestion.defence].label} ·{' '}
+              <Icon name={TEMPO_INFO[suggestion.tempo].icon} /> {TEMPO_INFO[suggestion.tempo].label} · <Icon name={AGGRESSION_INFO[suggestion.aggression].icon} />{' '}
               {AGGRESSION_INFO[suggestion.aggression].label} intensity
             </b>
           </span>
           <div className="spacer" />
           <button className="small" disabled={follows} onClick={() => set({ offence: suggestion.offence, defence: suggestion.defence, tempo: suggestion.tempo, aggression: suggestion.aggression })}>
-            {follows ? 'Using it ✓' : 'Use this'}
+            {follows ? (
+              <>
+                Using it <CheckIcon />
+              </>
+            ) : (
+              'Use this'
+            )}
           </button>
         </div>
         <div className="brk-why small">
@@ -449,7 +530,7 @@ function Tactics({ m, side, plan, onChange }: { m: LiveMatch; side: Side; plan: 
         </div>
       </div>
       {m.phase === 'timeout' && m.s.quarter <= 2 && (
-        <div className="brk-talk-hint">🗣️ At half-time you give your players a team talk: it can lift them for the second half.</div>
+        <div className="brk-talk-hint"><Icon name="message" /> At half-time you give your players a team talk: it can lift them for the second half.</div>
       )}
       <div className="brk-choices">
         <Choice label="Attack" options={OFFENSIVE_FOCI} info={OFFENCE_INFO} value={plan.offence} onPick={(offence) => set({ offence })} />
@@ -504,12 +585,19 @@ function Choice<K extends string>({ label, options, info, value, onPick }: { lab
       <div className="brk-chips">
         {options.map((o) => (
           <button key={o} className={`chip ${value === o ? 'active' : ''}`} onClick={() => onPick(o)} title={`${info[o].blurb}\nGood when: ${info[o].good}\nWeak against: ${info[o].weak}`}>
-            {info[o].icon} {info[o].label}
+            <Icon name={info[o].icon} /> {info[o].label}
           </button>
         ))}
       </div>
       <span className="brk-choice-why small">
-        <span className="good">✔</span> {sel.good} <span className="bad">✘</span> {sel.weak}
+        <span className="good">
+          <CheckIcon />
+        </span>{' '}
+        {sel.good}{' '}
+        <span className="bad">
+          <CrossIcon />
+        </span>{' '}
+        {sel.weak}
       </span>
     </div>
   );
@@ -529,7 +617,9 @@ function TeamTalk({ m, side, onSaid }: { m: LiveMatch; side: Side; onSaid: () =>
   return (
     <section className={`brk-talk ${given ? 'done' : ''}`}>
       <div className="brk-talk-head">
-        <span className="brk-talk-title">🗣️ Half-time team talk</span>
+        <span className="brk-talk-title">
+          <Icon name="megaphone" /> Half-time team talk
+        </span>
         <span className="brk-talk-sub">
           {given ? 'Said.' : `Once a match. ${score}: read the room. The right words lift them for the second half; the wrong ones can backfire.`}
         </span>
@@ -537,7 +627,7 @@ function TeamTalk({ m, side, onSaid }: { m: LiveMatch; side: Side; onSaid: () =>
       {given && said ? (
         <div className={`brk-talk-result ${given.morale > 0.25 ? 'good' : given.morale < 0 ? 'bad' : ''}`}>
           <b>
-            {said.icon} {said.label}
+            <Icon name={said.icon} /> {said.label}
           </b>{' '}
           {said.line} <span className="brk-talk-reaction">{given.reaction}</span>
         </div>
@@ -553,7 +643,7 @@ function TeamTalk({ m, side, onSaid }: { m: LiveMatch; side: Side; onSaid: () =>
               }}
             >
               <b>
-                {t.icon} {t.label}
+                <Icon name={t.icon} /> {t.label}
               </b>
               <small>{t.line}</small>
             </button>

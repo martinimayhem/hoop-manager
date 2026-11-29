@@ -48,10 +48,13 @@ function spread(hype: number, accuracy: number): number {
   return Math.max(0, Math.round((1 - accuracy) * 22 * fame));
 }
 
-/** `minHalf`: never narrower than this either side (a league's scouting after meetings, SEASON_SPEC R2.6). */
-export function scoutAttr(player: Player, key: AttrKey, hype: number, accuracy: number, minHalf = 0): Range {
+/**
+ * `minHalf`: never narrower than this either side (a league's scouting after meetings, SEASON_SPEC R2.6).
+ * `maxHalf`: never wider (the career before scouts: ±2 own league, ±4 own region, ±6 otherwise; WORLD_SPEC §6).
+ */
+export function scoutAttr(player: Player, key: AttrKey, hype: number, accuracy: number, minHalf = 0, maxHalf = Infinity): Range {
   const value = player.attrs[key];
-  const half = Math.max(minHalf, spread(hype, accuracy));
+  const half = Math.min(maxHalf, Math.max(minHalf, spread(hype, accuracy)));
   if (half === 0) return { lo: value, hi: value };
   // Where the true value sits inside the window is stable per player+attribute.
   const offset = Math.round(hashUnit(`scout:${player.id}:${key}`) * half);
@@ -81,10 +84,10 @@ export function formatRange(r: Range): string {
  * A game rating (3-point shooting, guarding, overall…) as the scouts see it: worked out from every
  * attribute at the low end of its range and again at the high end. Height and weight are known.
  */
-export function scoutRating(player: Player, key: Exclude<keyof Composite, 'height'>, hype: number, accuracy: number): Range {
+export function scoutRating(player: Player, key: Exclude<keyof Composite, 'height'>, hype: number, accuracy: number, maxHalf = Infinity): Range {
   const at = (end: 'lo' | 'hi'): Player => {
     const attrs = { ...player.attrs };
-    for (const k of SCOUTED) attrs[k] = scoutAttr(player, k, hype, accuracy)[end];
+    for (const k of SCOUTED) attrs[k] = scoutAttr(player, k, hype, accuracy, 0, maxHalf)[end];
     // A new object: the composite cache keeps the real player's numbers apart.
     return { ...player, attrs };
   };
