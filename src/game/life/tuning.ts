@@ -105,6 +105,11 @@ export const REPORT = {
   /** An attribute this far above or below the average at his position (in his league) is a pro or a con; at most this many of each. */
   attrGap: 8,
   attrLines: 3,
+  /** Fewer than this many lines in all: smaller differences (from attrGapMin) fill in. */
+  minLines: 3,
+  attrGapMin: 3,
+  /** Potential this many points above his overall: still improving, even at five stars. */
+  stillImproving: 3,
   /** Pros and cons shown: at most this many each (spec: 3–6 lines in all). */
   maxLines: 4,
   /** Form: his last five games' points a game this far from his season's (points, or share). */

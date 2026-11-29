@@ -20,6 +20,7 @@ import { lifeOf, personalityWords, promiseWhat, roleOf } from '../../../game/lif
 import { ROLE_NAME } from '../../../game/life/types';
 import { Tabs } from '../../system';
 import { CareerTab, HappinessTab, SeasonStatsTab } from './life';
+import { ReportTab } from './report';
 
 export type { View };
 
@@ -82,8 +83,8 @@ const PERSONALITY: [keyof World['players'][string]['personality'], string][] = [
   ['temperament', 'Temperament'],
 ];
 
-/** The player page's tabs (GAME_FLOW §6.2, slice L1): Happiness only for your first team. */
-type PlayerTab = 'overview' | 'happiness' | 'stats' | 'career' | 'contract';
+/** The player page's tabs (GAME_FLOW §6.2, slice L1): Happiness only for your first team; the Report for anyone. */
+type PlayerTab = 'overview' | 'happiness' | 'report' | 'stats' | 'career' | 'contract';
 
 /** The player page: the header, then a tab bar (slice L1). Everything fits a screen without scrolling. */
 export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; nav: Nav; onRelease?: (id: string) => void }) {
@@ -104,6 +105,7 @@ export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; na
   const tabs: { id: PlayerTab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
     ...(lives ? [{ id: 'happiness' as const, label: 'Happiness' }] : []),
+    { id: 'report', label: 'Report' },
     { id: 'stats', label: 'Season stats' },
     { id: 'career', label: 'Career' },
     { id: 'contract', label: 'Contract' },
@@ -170,6 +172,7 @@ export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; na
       <div className="ds-screen">
         <Tabs label="Player" tabs={tabs} value={shown} onChange={setTab} />
         {shown === 'happiness' && <HappinessTab w={w} wp={wp} />}
+        {shown === 'report' && <ReportTab w={w} wp={wp} />}
         {shown === 'stats' && <SeasonStatsTab w={w} wp={wp} onGame={(g) => nav.go({ kind: 'game', id: String(g) })} />}
         {shown === 'career' && <CareerTab w={w} wp={wp} />}
         {(shown === 'overview' || shown === 'contract') && (

@@ -48,21 +48,26 @@ try {
     const store = await import('/src/ui/screens/career/store.ts');
     await saves.writeWorld(store.careerStore, 0, JSON.parse(text));
   }, json);
-  const open = async (wp, label) => {
+  const open = async (wp, label, only) => {
     await page.goto(`${base}#/career/0/player/${encodeURIComponent(wp.p.id)}`);
     await page.locator('.cr-player-head').waitFor({ timeout: 30000 });
     await page.evaluate(() => document.fonts.ready);
-    for (const tab of ['Happiness', 'Season stats', 'Career', 'Contract', 'Overview']) {
+    for (const tab of only ?? ['Happiness', 'Report', 'Season stats', 'Career', 'Contract', 'Overview']) {
       const t = page.getByRole('tab', { name: tab, exact: true });
       if (!(await t.count())) continue;
       await t.click();
       await shot(`${label}-${tab.toLowerCase().replace(' ', '-')}`);
-      if (label !== 'promise') break;
+      if (label !== 'promise' && !only) break;
     }
   };
   for (const wp of withPromise) await open(wp, 'promise');
   await open(saddest, `unhappy-${saddest.morale.replace(' ', '-')}`);
   await open(happiest, `happy-${happiest.morale}`);
+  await open(happiest, 'report-mine', ['Report']);
+  // Another club's best player: the report on scout ranges.
+  const other = world.clubs.find((c) => c.id !== me.id && c.roster.length && c.licence);
+  const best = other.roster.map((id) => world.players[id]).sort((a, b) => b.reputation - a.reputation)[0];
+  await open(best, 'report-other', ['Report']);
   await page.goto(`${base}#/career/0/squad`);
   await page.locator('.cr-table').waitFor();
   await shot('squad');

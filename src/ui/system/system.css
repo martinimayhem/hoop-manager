@@ -101,6 +101,19 @@
 .ds-grid.side-main {
   grid-template-columns: 300px minmax(0, 1fr);
 }
+/* A main panel and two narrower ones (the report: words, numbers, ranking) */
+.ds-grid.main-two {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 0.7fr);
+}
+@media (max-width: 900px) {
+  .ds-grid.main-two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ds-grid.main-two > :first-child {
+    grid-column: 1 / -1;
+  }
+}
 .ds-stack {
   display: flex;
   flex-direction: column;

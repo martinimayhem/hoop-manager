@@ -337,20 +337,24 @@ export function Pager({ page, pages, onPage, label }: { page: number; pages: num
 // ---------------------------------------------------------------------------
 // Radar: one player against an average, every axis 0–1 (the caller scales).
 
-export function Radar({ axes, mine, avg, size = 200, label }: { axes: string[]; mine: number[]; avg: number[]; size?: number; label: string }) {
-  const r = size * 0.3;
+export function Radar({ axes, mine, avg, size = 200, label, values }: { axes: string[]; mine: number[]; avg: number[]; size?: number; label: string; /** A second line under each axis name (his number · the average). */ values?: string[] }) {
+  const r = size * 0.42;
   const cx = size / 2;
   const cy = size / 2;
+  const angle = (i: number) => -Math.PI / 2 + (2 * Math.PI * i) / axes.length;
   const pt = (i: number, v: number) => {
-    const a = -Math.PI / 2 + (2 * Math.PI * i) / axes.length;
     const d = r * Math.max(0, Math.min(1.15, v));
-    return [cx + d * Math.cos(a), cy + d * Math.sin(a)];
+    return [cx + d * Math.cos(angle(i)), cy + d * Math.sin(angle(i))];
   };
   const poly = (vals: number[]) => vals.map((v, i) => pt(i, v).map((x) => x.toFixed(1)).join(',')).join(' ');
-  // Room either side for the axis names.
-  const side = 36;
+  // The labels sit outside the outer ring: above the top axis, below the bottom one, beside the rest.
+  const lines = values ? 2 : 1;
+  // Wide enough for the longest label (about 8 px a character at 14 px), less what the chart leaves free.
+  const longest = Math.max(...axes.map((a) => a.length), ...(values ?? []).map((v) => v.length));
+  const padX = Math.max(30, Math.round(14 + 8 * longest - 0.06 * size));
+  const padY = 16 * lines + 8;
   return (
-    <svg viewBox={`${-side} 0 ${size + 2 * side} ${size}`} width={size + 2 * side} height={size} role="img" aria-label={label}>
+    <svg viewBox={`${-padX} ${-padY} ${size + 2 * padX} ${size + 2 * padY}`} width={size + 2 * padX} height={size + 2 * padY} role="img" aria-label={label}>
       <g fill="none">
         {[1, 2 / 3, 1 / 3].map((k) => (
           <polygon key={k} points={poly(axes.map(() => k))} stroke="var(--ds-line)" />
@@ -359,11 +363,23 @@ export function Radar({ axes, mine, avg, size = 200, label }: { axes: string[]; 
         <polygon points={poly(mine)} fill="rgba(255,122,26,.22)" stroke="var(--ds-accent)" strokeWidth={2} />
       </g>
       {axes.map((a, i) => {
-        const [x, y] = pt(i, 1.32);
-        const anchor = Math.abs(x - cx) < 4 ? 'middle' : x > cx ? 'start' : 'end';
+        // Outside the furthest a value is drawn (1.15).
+        const [x, y] = pt(i, 1.22);
+        const c = Math.cos(angle(i));
+        const s = Math.sin(angle(i));
+        const side = Math.abs(c) > 0.2;
+        const anchor = !side ? 'middle' : c > 0 ? 'start' : 'end';
+        const tx = side ? x + (c > 0 ? 6 : -6) : x;
+        // First line's baseline: a block of `lines` lines above (top), below (bottom) or centred on the point.
+        const first = !side ? (s < 0 ? y - 16 * (lines - 1) - 6 : y + 16) : y - 8 * (lines - 1) + 5;
         return (
-          <text key={a} x={x} y={y + 5} textAnchor={anchor}>
+          <text key={a} x={tx} y={first} textAnchor={anchor} fill="var(--ds-text-2)" fontSize={14} fontFamily="var(--ds-font)">
             {a}
+            {values && (
+              <tspan x={tx} dy={16} fill="var(--ds-text)" fontWeight={700}>
+                {values[i]}
+              </tspan>
+            )}
           </text>
         );
       })}

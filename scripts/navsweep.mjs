@@ -299,7 +299,10 @@ async function run(w, h, part) {
         // Generous: with eight browsers at work a button can take a while to be ready.
         await btn.click({ timeout: 10000 }).catch(() => (clicked = false));
         await settle(page);
-        if (await page.locator('.cr-busy').count()) await page.locator('.cr-busy').waitFor({ state: 'detached', timeout: 120000 }).catch(() => {});
+        // A click that started a run (a moment's "Simulate to the end of the season"): wait for it to end,
+        // however long a loaded machine takes, or its saves land after the reset and the walk goes on
+        // from the season's end.
+        if (await page.locator('.cr-busy').count()) await page.locator('.cr-busy').waitFor({ state: 'detached', timeout: 600000 }).catch(() => {});
         const now = await hash(page);
         const after = await page.evaluate(() => location.hash + '|' + document.body.innerHTML);
         checks++;

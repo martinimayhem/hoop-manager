@@ -247,10 +247,16 @@ const journeys = {
     await page.goto(`${base}#/career/0/player/${encodeURIComponent(promised)}`);
     await page.locator('.cr-player-head').waitFor({ timeout: 30000 });
     await check('life: player page · overview');
-    for (const tab of ['Happiness', 'Season stats', 'Career', 'Contract']) {
+    for (const tab of ['Happiness', 'Report', 'Season stats', 'Career', 'Contract']) {
       await page.getByRole('tab', { name: tab, exact: true }).click();
       await check(`life: player page · ${tab.toLowerCase()}`);
     }
+    // The report on another club's star: scout ranges, a longer list at his position.
+    const other = w.clubs.filter((c) => c.id !== w.human.club && c.licence).flatMap((c) => c.roster).sort((a, b) => w.players[b].reputation - w.players[a].reputation)[0];
+    await page.goto(`${base}#/career/0/player/${encodeURIComponent(other)}`);
+    await page.locator('.cr-player-head').waitFor({ timeout: 30000 });
+    await page.getByRole('tab', { name: 'Report', exact: true }).click();
+    await check('life: player page · report (other club)');
     await page.goto(`${base}#/career/0/squad`);
     await page.locator('.cr-table').waitFor();
     // The table fits itself to the window over a few frames (more under load).
