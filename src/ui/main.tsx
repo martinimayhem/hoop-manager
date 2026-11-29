@@ -38,6 +38,9 @@ const DribbleCheck = import.meta.env.DEV ? lazy(() => import('./dev/DribbleCheck
 const dribblecheck = DribbleCheck && new URLSearchParams(window.location.search).has('dribblecheck');
 const JointCheck = import.meta.env.DEV ? lazy(() => import('./dev/JointCheck').then((m) => ({ default: m.JointCheck }))) : null;
 const jointcheck = JointCheck && new URLSearchParams(window.location.search).has('jointcheck');
+// Dev only: ?gallery shows every design-system component (slice L1 part 0).
+const Gallery = import.meta.env.DEV ? lazy(() => import('./dev/Gallery').then((m) => ({ default: m.Gallery }))) : null;
+const gallery = Gallery && new URLSearchParams(window.location.search).has('gallery');
 
 // The court draws its numbers and labels on canvases in these fonts: load them before the first frame,
 // so nothing is ever drawn in a fallback. (They are bundled, so this is quick; a failure still starts.)
@@ -45,7 +48,11 @@ const fontsReady = Promise.all(['500 16px "Barlow Condensed"', '600 16px "Barlow
 
 void fontsReady.then(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {jointcheck && JointCheck ? (
+    {gallery && Gallery ? (
+      <Suspense fallback={null}>
+        <Gallery />
+      </Suspense>
+    ) : jointcheck && JointCheck ? (
       <Suspense fallback={null}>
         <JointCheck />
       </Suspense>
