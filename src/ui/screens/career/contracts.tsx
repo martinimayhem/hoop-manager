@@ -590,10 +590,10 @@ function MarketScreen({ w, nav, actions, mode, focus }: { w: World; nav: Nav; ac
   useEffect(() => {
     if (!focus) return;
     const i = sorted.findIndex((r) => r.wp.p.id === focus);
-    if (i >= 0 && (i < fit.from || i >= fit.to) && fit.to > fit.from) fit.setPage(Math.floor(i / (fit.to - fit.from)));
+    if (i >= 0 && (i < fit.from || i >= fit.to) && fit.size > 0) fit.setPage(Math.floor(i / fit.size));
     // Once the page size is known.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fit.to - fit.from]);
+  }, [fit.size]);
   const page = sorted.slice(fit.from, fit.to);
   const chosen = (sel && sorted.find((r) => r.wp.p.id === sel)?.wp) || page[0]?.wp;
   const short = shortOf(w, me.id);

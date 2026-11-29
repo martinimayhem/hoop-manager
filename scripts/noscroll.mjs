@@ -2,13 +2,14 @@
 // screen at the four sizes and fails if the page, or any element in it, can scroll. Plays the real
 // app headlessly in your installed Chrome (CHROME_PATH for another Chromium).
 //
-//   node scripts/noscroll.mjs [--shots frames/noscroll] [--only <name-part>] [--size 1366x650]
+//   node scripts/noscroll.mjs [--shots frames/noscroll] [--only <name-part>] [--journey <name>] [--size 1366x650]
 //
 // Sizes: laptop 1366 x 768 is about 1366 x 650 of page once the browser's own bars are counted
 // (GAME_FLOW §6.1a), so the laptop check uses 1366 x 650; desktop 1920 x 1080, tablet 1024 x 768 and
 // 768 x 1024 as they are. Exit code 1 if any screen scrolls.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -62,6 +63,8 @@ function scrollers() {
     const lab = el.closest(LABEL);
     if (!lab) return false;
     const btn = el.closest('button');
+    // A name link (GAME_FLOW §6.1b rule 9) is inline text: it takes the size of the line it is in.
+    if (btn && btn.classList.contains('cr-link') && lab.contains(btn)) return true;
     return !btn || (lab !== btn && btn.contains(lab));
   };
   const small = new Map();
@@ -81,12 +84,14 @@ function scrollers() {
   // box without a scroll bar lands on top of other text. Each piece of visible text must be the top
   // thing at its middle, unless a pop-up is open over it.
   const covered = new Map();
-  const popup = (el) => el && el.closest('.overlay, [role="dialog"], [role="alertdialog"], .sort-pop-back, .brk, .argue-bar, .mm-flash');
+  const popup = (el) => el && el.closest('.overlay, [role="dialog"], [role="alertdialog"], [role="tooltip"], .sort-pop-back, .brk, .argue-bar, .mm-flash, .pac');
   const walker2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let t = walker2.nextNode(); t; t = walker2.nextNode()) {
     if (!t.textContent.trim()) continue;
     const el = t.parentElement;
     if (el.closest('canvas, svg, option, select, .court-box, [aria-hidden="true"]')) continue;
+    // A hover card lets the mouse through (pointer-events: none), so a hit test sees what is under it.
+    if (popup(el) && getComputedStyle(el).pointerEvents === 'none') continue;
     const range = document.createRange();
     range.selectNodeContents(t);
     for (const full of range.getClientRects()) {
@@ -113,11 +118,80 @@ function scrollers() {
     }
   }
   for (const [k, v] of covered) out.push(`covered ${k} "${v}"`);
-  // Nothing cut off at the window's edge: every button whole inside it.
-  for (const b of document.querySelectorAll('button')) {
+  // Nothing clipped (GAME_FLOW §6.1b rule 11): no text cut by a box that hides its overflow, and none
+  // outside the window. Allowed: one line ending in "…" on purpose (text-overflow: ellipsis) or a
+  // deliberate line clamp.
+  const cut = new Map();
+  const walker3 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t = walker3.nextNode(); t; t = walker3.nextNode()) {
+    if (!t.textContent.trim()) continue;
+    const el = t.parentElement;
+    if (el.closest('canvas, svg, option, select, .court-box, [aria-hidden="true"], .sr-only')) continue;
+    const ecs = getComputedStyle(el);
+    if (ecs.visibility === 'hidden' || ecs.opacity === '0') continue;
+    const range = document.createRange();
+    range.selectNodeContents(t);
+    const rects = [...range.getClientRects()].filter((q) => q.width > 0 && q.height > 0);
+    if (!rects.length) continue;
+    const R = { left: Math.min(...rects.map((q) => q.left)), top: Math.min(...rects.map((q) => q.top)), right: Math.max(...rects.map((q) => q.right)), bottom: Math.max(...rects.map((q) => q.bottom)) };
+    const text = t.textContent.trim().slice(0, 24);
+    // Placed off-screen on purpose before it is measured (a card that positions itself).
+    if (R.top < -1000 || R.left < -1000) continue;
+    // Text that ends in "…" on purpose is measured at its full length: what counts is the box that cuts it.
+    const clipBox = (() => {
+      for (let a = el; a && a !== document.body; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (cs.overflowX !== 'visible' && (cs.textOverflow === 'ellipsis' || ecs.textOverflow === 'ellipsis')) return a.getBoundingClientRect();
+        if (cs.overflowX !== 'visible') return null;
+      }
+      return null;
+    })();
+    if (clipBox && clipBox.left >= -1 && clipBox.right <= innerWidth + 1 && R.top >= -1 && R.bottom <= innerHeight + 1) continue;
+    if (R.left < -1 || R.top < -1 || R.right > innerWidth + 1 || R.bottom > innerHeight + 1) {
+      cut.set(`outside the window: ${name(el)}`, text);
+      continue;
+    }
+    const tol = 2;
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const b = a.getBoundingClientRect();
+      const cutX = cs.overflowX !== 'visible' && (R.left < b.left - tol || R.right > b.right + tol);
+      const cutY = cs.overflowY !== 'visible' && (R.top < b.top - tol || R.bottom > b.bottom + tol);
+      if (!cutX && !cutY) continue;
+      const ellipsis = cs.textOverflow === 'ellipsis' || ecs.textOverflow === 'ellipsis';
+      const clamp = cs.webkitLineClamp && cs.webkitLineClamp !== 'none';
+      if (cutX && !cutY && ellipsis) break;
+      if (cutY && clamp) break;
+      cut.set(`${cutY ? 'cut off top/bottom' : 'cut off at the side'}: ${name(el)} in ${name(a)}`, text);
+      break;
+    }
+  }
+  for (const [k, v] of cut) out.push(`${k} "${v}"`);
+  // Nothing cut off: every control whole inside the window and inside any box that hides its overflow
+  // (a button half hidden by its card is as broken as clipped text). Name links that end in "…" on
+  // purpose are allowed to be cut at the side by their own ellipsis.
+  for (const b of document.querySelectorAll('button, input, select, [role="tab"], [role="radio"]')) {
     const r = b.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0 || getComputedStyle(b).visibility === 'hidden') continue;
-    if (r.right > innerWidth + 1 || r.left < -1) out.push(`button cut off at the edge: "${(b.innerText || b.getAttribute('aria-label') || '').trim().slice(0, 24)}"`);
+    if (r.width === 0 || r.height === 0 || getComputedStyle(b).visibility === 'hidden' || b.closest('[aria-hidden="true"], .court-box')) continue;
+    const label = (b.innerText || b.getAttribute('aria-label') || b.value || '').trim().slice(0, 24);
+    if (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1 || r.top < -1) {
+      out.push(`control outside the window: ${name(b)} "${label}"`);
+      continue;
+    }
+    for (let a = b.parentElement; a && a !== document.body; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const q = a.getBoundingClientRect();
+      const tol = 2;
+      const x = cs.overflowX !== 'visible' && (r.left < q.left - tol || r.right > q.right + tol);
+      const y = cs.overflowY !== 'visible' && (r.top < q.top - tol || r.bottom > q.bottom + tol);
+      if (x && !y && getComputedStyle(b).textOverflow === 'ellipsis') break;
+      if (x || y) {
+        out.push(`control cut off: ${name(b)} "${label}" in ${name(a)}`);
+        break;
+      }
+    }
   }
   // A native dropdown only when all its options fit without scrolling: 12 or fewer (GAME_FLOW §6.1a).
   for (const s of document.querySelectorAll('select')) if (s.options.length > 12) out.push(`dropdown with ${s.options.length} options: "${s.options[0]?.text.slice(0, 24)}"`);
@@ -129,6 +203,27 @@ function scrollers() {
 // screen it reaches.
 
 const button = (page, re) => page.getByRole('button', { name: re }).first();
+
+/** Continue, after answering (refusing) any decision that blocks it: "Respond" takes you Home first. */
+async function onward(page) {
+  for (let i = 0; i < 10 && (await page.locator('.cr-inbox li.decision').count()); i++) {
+    await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: 'Refuse' }).click();
+    await page.waitForTimeout(150);
+  }
+  await page.locator('.cr-continue-top').click();
+}
+
+/** The prepared offseason world, loaded into career slot 0 through the game's own save code. */
+const WORLD_FILE = 'frames/offseason-world.json';
+async function loadOffseasonWorld(page) {
+  if (!existsSync(WORLD_FILE)) execSync(`npx tsx scripts/make-offseason-world.ts ${WORLD_FILE} 7`, { stdio: 'inherit' });
+  await page.goto(base);
+  await page.evaluate(async (text) => {
+    const saves = await import('/src/game/world/saves.ts');
+    const store = await import('/src/ui/screens/career/store.ts');
+    await saves.writeWorld(store.careerStore, 0, JSON.parse(text));
+  }, readFileSync(WORLD_FILE, 'utf8'));
+}
 
 const journeys = {
   async menu(page, check) {
@@ -302,7 +397,7 @@ const journeys = {
     await check('season: after the first Continue');
     for (let i = 0; i < 30 && !(await page.locator('.prep-screen').count()); i++) {
       if (await page.locator('.cr-moment').count()) await page.locator('.cr-moment .cr-start').click();
-      else await page.locator('.cr-continue-top').click();
+      else await onward(page);
       await idle();
     }
     await check('season: match preparation');
@@ -406,7 +501,7 @@ const journeys = {
     }
     for (let i = 0; i < 30 && !(await page.locator('.prep-screen').count()); i++) {
       if (await page.locator('.cr-moment').count()) await page.locator('.cr-moment .cr-start').click();
-      else await page.locator('.cr-continue-top').click();
+      else await onward(page);
       await idle();
     }
     if (await page.locator('.prep-screen').count()) {
@@ -442,7 +537,7 @@ const journeys = {
         await page.locator('.res').getByRole('button', { name: /Continue/ }).first().click();
         continue;
       }
-      if (await page.locator('.cr-continue-top').count()) await page.locator('.cr-continue-top').click();
+      if (await page.locator('.cr-continue-top').count()) await onward(page);
       await idle();
     }
     for (const tab of ['Your season', 'Champions', 'Up and down', 'Players']) {
@@ -451,50 +546,106 @@ const journeys = {
     }
     await button(page, /Start the next season/).click();
     await idle();
-    // Before the new season (WORLD_SPEC §7.0): the contract screen and the free agents.
-    await page.locator('.cr-deals').waitFor();
+    // Before the new season (WORLD_SPEC §7.0): through the contract screen and the free agents (their
+    // states are checked in the market journey, from a prepared world).
+    await page.locator('.mk').waitFor();
     await check('offseason: contracts');
-    if (await page.locator('.cr-deals-list tbody tr').count()) {
-      await page.locator('.cr-deals-list .cr-deal-who').last().click();
-      for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Lower the wage' }).click();
-      await check('offseason: contracts (an offer lowered)');
-      await page.locator('.cr-offer .primary').click();
+    for (let i = 0; i < 8 && !(await page.locator('.cr-nav.on', { hasText: 'Home' }).count()); i++) {
+      if (await page.locator('.cr-inbox li.decision').count()) await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: 'Refuse' }).click();
+      await page.locator('.cr-continue-top').click();
       await page.waitForTimeout(300);
-      await check('offseason: contracts (his answer)');
+      if (await page.getByRole('alertdialog').count()) await page.getByRole('alertdialog').getByRole('button', { name: /Continue|Auto-fill/ }).click();
+      await idle();
+      if (/home$/.test(await page.evaluate(() => location.hash)) && !(await page.locator('.cr-inbox li.decision').count()) && !(await page.locator('.mk').count()) && (await page.locator('.cr-continue-top').textContent())?.includes('Continue')) break;
     }
-    await page.locator('.cr-nav', { hasText: 'Home' }).click();
-    await check('offseason: home');
-    await page.locator('.cr-continue-top').click();
-    await page.locator('.cr-deals').waitFor();
-    await page.locator('.cr-deals .cr-start').click();
-    if (await page.locator('[role="alertdialog"]').count()) {
-      await check('pop-up: let them go?');
-      await page.getByRole('alertdialog').getByRole('button', { name: /Let them go/ }).click();
-    }
-    await page.waitForTimeout(400);
-    await check('offseason: free agents');
-    await page.getByRole('radio', { name: 'C', exact: true }).click();
-    await check('offseason: free agents (centres)');
-    await page.getByRole('radio', { name: 'All' }).click();
-    await page.locator('.cr-toggle', { hasText: /won't consider/ }).click();
-    await check("offseason: free agents (with who won't consider you)");
-    const wont = page.locator('.cr-deals-list tr', { hasText: "Won't consider" }).first();
-    if (await wont.count()) {
-      await wont.locator('.cr-deal-who').click();
-      await check("offseason: free agents (a player who won't consider you)");
-    }
-    if (await page.getByRole('button', { name: /^Auto-fill$/ }).count()) await page.getByRole('button', { name: /^Auto-fill$/ }).click();
-    await page.waitForTimeout(400);
-    await check('offseason: free agents (13 players)');
-    await page.locator('.cr-deals .cr-start').click();
-    await idle();
     await page.locator('.cr-side').waitFor();
     await check('next season: home');
     await page.locator('.cr-nav', { hasText: 'Competitions' }).click();
     await page.locator('.cr-chip', { hasText: 'History' }).click();
     await check('next season: history');
   },
-  async career(page, check) {
+  // Contracts and free agents (WORLD_SPEC §7.0, GAME_FLOW §6.4), from a prepared offseason world
+  // (scripts/make-offseason-world.ts): every view, tab and state of the two screens, Compare, the
+  // player page's contract panel and the release confirm.
+  async market(page, check) {
+    await loadOffseasonWorld(page);
+    await page.goto(`${base}#/career/0/home`);
+    await page.locator('.cr-side').waitFor({ timeout: 30000 });
+    await check('market: home (offseason)');
+    if (await page.locator('.cr-inbox li.decision').count()) {
+      await check('market: home (a contract request)');
+      await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: 'Refuse' }).click();
+    }
+    await page.locator('.cr-continue-top').click();
+    await page.locator('.mk').waitFor();
+    await check('market: contracts');
+    const rows = page.locator('.mk-table tbody tr');
+    await rows.first().click();
+    for (let i = 0; i < 12; i++) {
+      if (/say no/.test((await page.locator('.mk-panel .cr-offer-note').first().textContent()) ?? '')) break;
+      if (await page.getByRole('button', { name: 'Less wage' }).isDisabled()) break;
+      await page.getByRole('button', { name: 'Less wage' }).click();
+    }
+    await check('market: contracts (he will say no)');
+    await page.locator('.mk-offer-btn').click();
+    await check('market: contracts (his answer)');
+    if ((await rows.count()) > 1) {
+      await rows.nth(1).click();
+      if (await page.getByRole('button', { name: 'Let him go' }).count()) {
+        await page.getByRole('button', { name: 'Let him go' }).click();
+        await check('market: contracts (let go)');
+        await page.getByRole('button', { name: /Undo/ }).click();
+      }
+    }
+    for (const tab of ['Details', 'Compare']) {
+      await page.locator('.mk-panel').getByRole('tab', { name: tab }).click();
+      await check(`market: contracts (${tab.toLowerCase()})`);
+    }
+    for (const view of ['Stats', 'Attributes']) {
+      await page.locator('.mk-controls').getByRole('tab', { name: view }).click();
+      await check(`market: contracts (${view.toLowerCase()} view)`);
+    }
+    await page.locator('.mk-controls').getByRole('tab', { name: 'Overview' }).click();
+    await page.locator('.cr-continue-top').click();
+    if (await page.getByRole('alertdialog').count()) {
+      await check('pop-up: players without a decision will leave');
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Continue' }).click();
+    }
+    await page.waitForTimeout(400);
+    await check('market: free agents');
+    for (const view of ['Stats', 'Attributes', 'Overview']) {
+      await page.locator('.mk-controls').getByRole('tab', { name: view }).click();
+      await check(`market: free agents (${view.toLowerCase()} view)`);
+    }
+    await page.locator('select[aria-label="Position"]').selectOption('SG');
+    await page.locator('select[aria-label="Age"]').selectOption('u25');
+    await check('market: free agents (filtered)');
+    await page.locator('.cr-toggle', { hasText: 'Affordable' }).click();
+    await page.locator('.cr-toggle', { hasText: /Won't consider/ }).click();
+    await check('market: free agents (all, with who won’t consider you)');
+    for (const tab of ['Details', 'Compare', 'Offer']) {
+      await page.locator('.mk-panel').getByRole('tab', { name: tab }).click();
+      await check(`market: free agents (${tab.toLowerCase()})`);
+    }
+    await page.locator('.cr-continue-top').click();
+    if (await page.getByRole('alertdialog').count()) {
+      await check('pop-up: sign n more');
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Auto-fill' }).click();
+    }
+    await page.locator('.cr-continue-top').click();
+    await page.locator('.cr-busy').waitFor({ state: 'detached', timeout: 120000 }).catch(() => {});
+    await page.locator('.cr-nav', { hasText: 'Squad' }).click();
+    await check('market: squad (contract row action)');
+    await page.locator('.cr-table .cr-name').nth(2).click();
+    await page.locator('.cr-player').waitFor();
+    await check('market: player page (contract panel)');
+    await page.getByRole('button', { name: 'Release' }).click();
+    await check('pop-up: release confirm');
+    await page.getByRole('button', { name: 'Keep him' }).click();
+    await page.getByRole('button', { name: 'Offer new contract' }).click();
+    await page.locator('.mk').waitFor();
+    await check('market: contract talks at any time');
+  },  async career(page, check) {
     await page.goto(base);
     await button(page, /New career/).click();
     await page.locator('.cr-new-side .cr-start').waitFor({ timeout: 20000 });
@@ -555,8 +706,10 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath
 
 const results = []; // { size, name, problems }
 try {
-  for (const [w, h] of SIZES) {
-    for (const [jname, journey] of Object.entries(journeys)) {
+  // Every size and journey side by side, each in its own browser context.
+  const runs = SIZES.flatMap(([w, h]) => Object.entries(journeys).filter(([j]) => !arg('journey', null) || arg('journey').split(',').includes(j)).map(([jname, journey]) => ({ w, h, jname, journey })));
+  await Promise.all(
+    runs.map(async ({ w, h, jname, journey }) => {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: w <= 1024 /* the two tablet sizes */ });
       const page = await ctx.newPage();
       page.on('pageerror', (e) => console.error(`  page error (${w}x${h} ${jname}): ${e.message}`));
@@ -574,8 +727,8 @@ try {
         results.push({ size: `${w}x${h}`, name: `${jname}: could not continue`, problems: [e.message.split('\n').slice(0, 4).join(' ')] });
       }
       await ctx.close();
-    }
-  }
+    }),
+  );
 } finally {
   await browser.close();
   await server.close();

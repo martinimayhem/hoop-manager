@@ -79,6 +79,8 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
   const app = useNav();
   const [world, setWorldState] = useState(() => startSeason(initial));
   const latest = useRef(world);
+  // The navigation sweep reads the names on screen against the world (development only).
+  if (import.meta.env.DEV) (window as unknown as { __careerWorld?: World }).__careerWorld = world;
   const setWorld = (w: World) => {
     latest.current = w;
     setWorldState(w);
@@ -101,7 +103,7 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
 
   const go = (v: CareerView, replace = false) => app.go({ s: 'career', slot, view: v }, { replace });
   // Names are links on every career screen (GAME_FLOW §6.1b rule 9).
-  const provide = (el: ReactElement) => <CareerLinks.Provider value={{ w: world, go: (v) => go(v) }}>{el}</CareerLinks.Provider>;
+  const provide = (el: ReactElement) => <CareerLinks.Provider value={{ w: world, go: (v) => go(v), here: view }}>{el}</CareerLinks.Provider>;
   const confirm = useConfirm();
   const [busy, setBusy] = useState<{ title: string; progress: number | null } | null>(null);
 

@@ -701,7 +701,7 @@ function TeamPanel({ m, side, view, human }: { m: LiveMatch; side: Side; view: T
       {panelTab === 'players' && (
         <>
           <h3 className="tp-head" style={{ color: colour }}>
-            On court{human ? ': tap one, then a bench player, to swap' : ''}
+            On court{human ? ' · tap two to swap' : ''}
           </h3>
           {view.lineup.map((id) => row(id, true))}
           <h3 className="tp-head">Bench</h3>

@@ -10,7 +10,7 @@ import { money } from '../../../game/world/money';
 import { academy, ageOf, devSquad, squad } from '../../../game/world/query';
 import { MORALES, type World, type WorldClub, type WorldPlayer } from '../../../game/world/types';
 import { useSort, type SortValue } from '../../components/sortable';
-import { attrRange, cameThrough, CareerPortrait, code3, contractEndShort, country, isMine, mid, MoraleFace, MoraleLegend, overallRange, playerStars, potentialRange, ratingTone, Stars, useFitRows, Pager, type StarKind } from './parts';
+import { ScaleLink, attrRange, cameThrough, CareerPortrait, code3, contractEndShort, country, isMine, mid, MoraleFace, MoraleLegend, overallRange, playerStars, potentialRange, ratingTone, Stars, useFitRows, Pager, type StarKind } from './parts';
 import { starScale } from '../../../game/world/query';
 import { PlayerLink } from './links';
 import { seasonLine, type SeasonLine } from '../../../game/season/play';
@@ -208,7 +208,7 @@ export function SquadTable({ w, club, tab, view, onContract }: { w: World; club:
   const scale = starScale(w, club.id);
   const starKey = (
     <>
-      Stars vs {scale.label.replace(/^the /, '')}: <b className="cr-ab">ability</b> · <b className="cr-po">potential</b> (estimates)
+      Stars vs <ScaleLink scale={scale} />: <b className="cr-ab">ability</b> · <b className="cr-po">potential</b> (estimates)
     </>
   );
 

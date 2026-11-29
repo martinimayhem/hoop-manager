@@ -4746,10 +4746,13 @@ button.primary.big,
   color: var(--text);
 }
 @media (pointer: coarse) {
+  /* A 44 px target that doesn't make its 44 px row taller. */
   .brk-table .brk-info {
     width: 44px;
     height: 44px;
     min-height: 44px;
+    margin-top: -8px;
+    margin-bottom: -8px;
   }
 }
 .pac {
@@ -4788,4 +4791,12 @@ button.primary.big,
 /* A team panel's banner never shrinks below its line (it hides its overflow, so it could). */
 .tp-banner {
   flex-shrink: 0;
+}
+/* Tablet portrait: the match's middle column is narrow, and a long headline wraps to four lines. The game
+   leaders card can't be shown whole there, so it is hidden at this size (GAME_FLOW §6.1a "Nothing is cut
+   off"); the same leaders are in Game stats and the box score. */
+@media (max-width: 800px) and (orientation: portrait) {
+  .match .lt {
+    display: none;
+  }
 }

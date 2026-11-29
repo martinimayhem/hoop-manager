@@ -180,7 +180,10 @@ export function HomeScreen({ w, nav, onPrepare, onDecision }: { w: World; nav: N
                       <tr key={g.id}>
                         <td className="left muted">{shortDate(w.season, g.day)}</td>
                         <td className="left">
-                          {s.home ? 'v' : 'at'} <ClubLink id={s.opp.id} />
+                          <span className="cr-vs-cell">
+                            <span className="muted">{s.home ? 'v' : 'at'}</span>
+                            <ClubLink id={s.opp.id} />
+                          </span>
                         </td>
                         <td>
                           <button className="cr-name" onClick={() => nav.go({ kind: 'game', id: String(g.id) })}>
@@ -269,10 +272,10 @@ function HomeTables({ w, comps, me, nav }: { w: World; comps: Competition[]; me:
   const post = hasPost && !showTable[comp.id];
   const box = useRef<HTMLDivElement>(null);
   const fit = useFitRows(rows.length, '.cr-home-table tbody tr', comp?.id, box);
-  if (!comp) return null;
   // The page with your club on it first.
   const mine = Math.max(0, rows.findIndex((r) => r.club === me.id));
-  const size = fit.to - fit.from;
+  // Rows a page (the last page may hold fewer).
+  const size = fit.size;
   const jumped = useRef<string | null>(null);
   useEffect(() => {
     // Once per table and page size: open on the page with your club.
@@ -281,6 +284,7 @@ function HomeTables({ w, comps, me, nav }: { w: World; comps: Competition[]; me:
     jumped.current = key;
     if (mine >= size) fit.setPage(Math.floor(mine / size));
   });
+  if (!comp) return null;
   return (
     <section className="cr-card cr-home-tables">
       <div className="cr-row-head">

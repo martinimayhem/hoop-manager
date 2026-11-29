@@ -12,6 +12,8 @@ import type { CareerView } from '../../nav';
 interface LinkWorld {
   w: World;
   go: (v: CareerView) => void;
+  /** The screen on show: a link to it would do nothing, so its own name is plain text there. */
+  here?: CareerView;
 }
 
 export const CareerLinks = createContext<LinkWorld | null>(null);
@@ -29,7 +31,8 @@ const LOOK: Record<LinkLook, string> = { text: 'cr-link', name: 'cr-name', card:
 
 function Link({ to, title, className, look = 'text', children }: { to: CareerView | null; title: string; className?: string; look?: LinkLook; children: ReactNode }) {
   const l = useLinks();
-  if (!l || !to) return <span className={`cr-link-plain ${className ?? ''}`}>{children}</span>;
+  const isHere = !!to && !!l?.here && to.kind === l.here.kind && ('id' in to ? to.id : null) === ('id' in l.here ? l.here.id : null);
+  if (!l || !to || isHere) return <span className={`cr-link-plain ${className ?? ''}`}>{children}</span>;
   return (
     <button
       type="button"

@@ -11,7 +11,7 @@ import { money } from '../../../game/world/money';
 import { EUROPE_COUNTRIES } from '../../../game/world/places';
 import { ageOf, clubById, competitionById, competitionsOf, leagueOf, ordinal, standings, strength, whereIs } from '../../../game/world/query';
 import { REGION_NAME, type Competition, type World, type WorldClub } from '../../../game/world/types';
-import { attrRange, Badge, cameThrough, country, isMine, MoraleFace, CareerPortrait, Stars, playerStars, mid, overallRange, PayrollBar, potentialRange, ratingTone, showRange, useFitRows, Pager } from './parts';
+import { ScaleLink, attrRange, Badge, cameThrough, country, isMine, MoraleFace, CareerPortrait, Stars, playerStars, mid, overallRange, PayrollBar, potentialRange, ratingTone, showRange, useFitRows, Pager } from './parts';
 import { SquadControls, SquadTable, TAB_NOTE, useSquadView, type SquadTab } from './SquadView';
 import type { CareerView as View } from '../../nav';
 import { SeasonTable } from './season';
@@ -127,7 +127,9 @@ export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; na
             ) : (
               <span className="cr-chip">{whereIs(w, wp)}</span>
             )}
-            <span className="cr-chip">Stars vs {stars.scale.label.replace(/^the /, '')}</span>
+            <span className="cr-chip">
+              Stars vs <ScaleLink scale={stars.scale} />
+            </span>
           </div>
         </div>
         <div className="cr-player-stars">
@@ -404,7 +406,7 @@ function ClubInfo({ w, club }: { w: World; club: WorldClub }) {
           <dl className="cr-facts">
             <dt>Team rating</dt>
             <dd>
-              {facts.rating} · {facts.rank} in {facts.league}
+              {facts.rating} · {facts.rank} in <CompLink id={leagueOf(w, club.id).id} name={facts.league} />
             </dd>
             <dt>Average age</dt>
             <dd>{facts.age}</dd>

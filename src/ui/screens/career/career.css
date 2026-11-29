@@ -2007,6 +2007,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* The name (a link) gives way with "…"; the position after it stays whole. */
+  .cr .cr-box .brk-table td:first-child .player-cell .cr-link {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+  .cr .cr-box .brk-table td:first-child .player-cell > b {
+    display: flex;
+    min-width: 0;
+  }
+  .cr .cr-box .brk-table td:first-child .player-cell > .muted {
+    flex-shrink: 0;
+  }
 }
 
 /* Primary buttons look the same inside the career as everywhere else. */
@@ -3019,13 +3031,15 @@
   line-height: 1.2;
 }
 
-/* Inbox: a long message shows three lines and "…" (the whole text on hover), so one message never
-   overflows its box (GAME_FLOW §6.1b rule 11). */
-.cr-inbox li > span.cr-inbox-text {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+/* Inbox: a message always shows whole (no "…" with the text only on hover: GAME_FLOW §6.1b rule 11);
+   the inbox pages down to one message at a time when it must. Names inside a message are links in
+   the running text, at the text's own height (also on touch). */
+.cr .cr-inbox-text .cr-link {
+  display: inline;
+  min-height: 0;
+  line-height: inherit;
+  vertical-align: baseline;
+  white-space: normal;
 }
 /* ---- Contract and free-agent screens: the layout that fits (GAME_FLOW §6.1a, §6.1b rule 11) ----
    Desktop: the negotiation panel beside the table, everything in one column that fits 650 px of page.
@@ -3079,7 +3093,8 @@
     grid-template-rows: minmax(0, 1fr) auto;
   }
 }
-@media (max-width: 1100px) and (orientation: landscape) {
+/* Tablets: the panel's head and its tabs share one line. */
+@media (max-width: 1100px) {
   .cr .cr-card.mk-panel {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -3090,10 +3105,24 @@
   .cr .mk-panel > .cr-sub {
     grid-column: 1 / -1;
   }
-  .cr .mk-panel .mk-head img,
-  .cr .mk-panel .mk-head svg {
-    max-height: 44px;
+  /* A second line under a name (nationality, league) is a text-height link: the row stays one tap row. */
+  .cr .mk-who-text .cr-sub .cr-link {
+    min-height: 0;
+    line-height: 1.2;
   }
+}
+@media (max-width: 1100px) and (orientation: portrait) {
+  .cr .mk-offer-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 316px;
+    gap: 8px 16px;
+    align-items: start;
+  }
+  .mk-offer .cr-stepper > b {
+    min-width: 52px;
+  }
+}
+@media (max-width: 1100px) and (orientation: landscape) {
   .cr .mk-offer-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;
@@ -3121,10 +3150,59 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-/* The contract screen's Status on one line where there is room ("Agreed $96k to 2030"). */
-@media (min-width: 1101px) {
-  .cr .mk-table td.mk-status {
-    white-space: nowrap;
-    max-width: none;
+
+
+/* Home on a tablet in portrait (≤ 1000 px wide): two rows. Top: your game and last results | your tables;
+   bottom: your season | the inbox, so a decision with its buttons always has room (GAME_FLOW §6.1b
+   rule 11). The inbox column's two cards are placed on their own (display: contents). */
+@media (max-width: 1000px) {
+  .cr-page-fill .cr-home {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
   }
+  .cr-home > .cr-home-col:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .cr-home > .cr-home-col:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .cr-home > .cr-home-col.cr-home-inbox {
+    display: contents;
+  }
+  .cr-home-inbox > .cr-situation {
+    grid-column: 1;
+    grid-row: 2;
+    min-height: 0;
+  }
+  .cr-home-inbox > .cr-card:last-child {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+  }
+}
+/* Links inside running text (your season's lines, inbox messages) keep the text's own line, also on touch. */
+.cr .cr-situation .cr-link,
+.cr .cr-next .cr-sub .cr-link,
+.cr .cr-next span .cr-link {
+  display: inline;
+  min-height: 0;
+  line-height: inherit;
+  vertical-align: baseline;
+  white-space: normal;
+}
+/* "at Marijampolė Riders": the opponent's name takes the rest of the cell ("…" only if it must). */
+.cr-vs-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.cr-vs-cell > .cr-link {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.cr-vs-cell > .muted {
+  flex-shrink: 0;
 }

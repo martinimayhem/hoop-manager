@@ -12,6 +12,7 @@ import { MIN_CONTRACT, THRESHOLD_MIN_AGE, money } from '../../../game/world/mone
 import { COUNTRY_CODE3, COUNTRY_NAME } from '../../../game/world/places';
 import { rangeHalf } from '../../../game/season/market';
 import { ageOf, clubById, deadWages, moneySummary, starScale, toStars, type MoneySummary, type StarScale } from '../../../game/world/query';
+import { CompLink, PlayerLink } from './links';
 import { MORALES, type Morale, type World, type WorldClub, type WorldPlayer } from '../../../game/world/types';
 
 export const country = (code: string) => COUNTRY_NAME[code] ?? code;
@@ -29,6 +30,12 @@ export function isMine(w: World, wp: WorldPlayer): boolean {
  */
 export function rangeCap(w: World, wp: WorldPlayer): number {
   return rangeHalf(w, wp);
+}
+
+/** "Stars vs German League": the league the stars compare with, as a link to it (GAME_FLOW §6.1b rule 9). */
+export function ScaleLink({ scale }: { scale: StarScale }) {
+  const name = scale.label.replace(/^the /, '');
+  return scale.comp ? <CompLink id={scale.comp} name={name} /> : <>{name}</>;
 }
 
 /** One attribute: exact for your own, a capped scout's range for anyone else. */
@@ -334,7 +341,14 @@ export function PayrollBar({ w, club }: { w: World; club: WorldClub }) {
           </div>
           <Bar value={t.counted} max={t.limit * 1.15} tone="var(--cr-blue)" lines={[{ at: t.limit, label: `Threshold ${money(t.limit)}`, tone: 'var(--warn)' }]} />
           <p className="cr-note">
-            Counts every wage except the 3 anchor players ({t.anchors.map((a) => a.p.name).join(', ')}) and players under {THRESHOLD_MIN_AGE}. Above it the club pays $0.50 for every $1 over.
+            Counts every wage except the 3 anchor players (
+            {t.anchors.map((a, i) => (
+              <span key={a.p.id}>
+                {i > 0 && ', '}
+                <PlayerLink id={a.p.id} />
+              </span>
+            ))}
+            ) and players under {THRESHOLD_MIN_AGE}. Above it the club pays $0.50 for every $1 over.
           </p>
         </div>
       )}
@@ -375,7 +389,13 @@ export function useFitRows(total: number, rowSelector: string, resetKey: unknown
   useEffect(() => {
     const again = () => setSize(total);
     window.addEventListener('resize', again);
-    return () => window.removeEventListener('resize', again);
+    // Rows measured before the fonts arrived are the wrong height: fit again from all rows once they have.
+    let live = true;
+    if (document.fonts.status !== 'loaded') void document.fonts.ready.then(() => live && again());
+    return () => {
+      live = false;
+      window.removeEventListener('resize', again);
+    };
   }, [total]);
   // Check again whenever the page changes size (fonts arriving, the screen settling).
   const [, recheck] = useState(0);
@@ -412,7 +432,7 @@ export function useFitRows(total: number, rowSelector: string, resetKey: unknown
   });
   const pages = Math.max(1, Math.ceil(total / size));
   const p = Math.min(page, pages - 1);
-  return { from: p * size, to: Math.min(total, (p + 1) * size), paged: pages > 1, page: p, pages, setPage };
+  return { from: p * size, to: Math.min(total, (p + 1) * size), size, paged: pages > 1, page: p, pages, setPage };
 }
 
 /** "1–13 of 18" with previous and next: only when a list is split into pages. */

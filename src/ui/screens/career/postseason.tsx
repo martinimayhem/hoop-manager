@@ -636,7 +636,15 @@ export function SeasonReview({ w, crumbs, onLeave, onNext }: { w: World; crumbs:
             <section className="cr-card">
               <h2>Trophies</h2>
               <ul className="cr-lines">
-                {trophies.length ? trophies.map(([k]) => <li key={k}>{k === BL_FINAL ? 'Big League champions' : compLabel(w, k)}</li>) : <li>None this season.</li>}
+                {trophies.length ? (
+                  trophies.map(([k]) => (
+                    <li key={k}>
+                      <CompLink id={k} name={k === BL_FINAL ? 'Big League champions' : compLabel(w, k)} />
+                    </li>
+                  ))
+                ) : (
+                  <li>None this season.</li>
+                )}
               </ul>
             </section>
           </div>

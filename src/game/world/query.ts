@@ -118,6 +118,8 @@ export function thresholdFigure(w: World, club: WorldClub): { counted: number; a
 export interface StarScale {
   /** "the Big League", "US Division 4", "the Spanish League 2". */
   label: string;
+  /** The competition it is measured on (its page): the Big League, or the club's league; null for all clubs. */
+  comp: string | null;
   mean: number;
   sd: number;
 }
@@ -137,7 +139,7 @@ export function starScale(w: World, clubId: string): StarScale {
     const mean = ovrs.reduce((a, b) => a + b, 0) / ovrs.length;
     const sd = Math.sqrt(ovrs.reduce((a, b) => a + (b - mean) ** 2, 0) / ovrs.length) || 1;
     const label = big ? 'the Big League' : comps[0] ? comps[0].name : 'all clubs';
-    s = { label, mean, sd };
+    s = { label, comp: big ? 'big-league' : (comps[0]?.id ?? null), mean, sd };
     byKey.set(key, s);
   }
   return s;

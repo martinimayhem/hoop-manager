@@ -80,6 +80,8 @@ function Screens() {
   const leagues = useRef(new Map<number, QuickLeague>());
   const worlds = useRef(new Map<number, World>());
   const [, loaded] = useState(0);
+  // Dev only: the navigation sweep resets a screen by handing it a clean copy of its career.
+  if (import.meta.env.DEV) (window as unknown as { __careerWorlds: Map<number, World> }).__careerWorlds = worlds.current;
 
   // A career opened by its address (a reload): read its save.
   const wantWorld = r.s === 'career' && !worlds.current.has(r.slot) ? r.slot : null;
