@@ -61,9 +61,11 @@ Status: **Built** = in the game today and stays · **In** = part of the design, 
 | FM feature | Hoop Manager | Status | Where |
 |---|---|---|---|
 | Training schedules | **Weekly team focus + one development focus per player.** No session-by-session planner. | In | WORLD_SPEC.md §4.1 |
-| Morale | Morale per player, moved by minutes, results, role and contract | In | WORLD_SPEC.md §2.1 |
-| Promises and player conversations | Playing-time and role promises; short one-to-one chats; unhappy players ask for a trade | In | WORLD_SPEC.md §2.1 |
-| Team hierarchy, social groups, cohesion | — | Out | |
+| Morale | Morale per player with its reasons (positives and negatives), moved weekly by minutes against his role, promises, results, contract, talks and meetings; personality changes how much | In (L1) | WORLD_SPEC.md §2.1 |
+| Promises and player conversations | Squad roles and promises (role, minutes, position, a start by a date), checked and remembered; one-to-one chats started by him or by you, answers in tones with their likely effect; relationship with you | In (L1) | WORLD_SPEC.md §2.1 |
+| Team meetings | **Once a week:** positive, encourage or challenge, with the assistant's advice; every player reacts (decided 29 Nov 2026) | In (L1) | WORLD_SPEC.md §2.1 |
+| Player report | Assistant's report: verdict, stars with a label, pros and cons, per-36 radar against the league, rank in your squad at his position (FM's Overall Report) | In (L1) | WORLD_SPEC.md §2.3 |
+| Team hierarchy, social groups, cohesion | — (re-confirmed 29 Nov 2026: much work, little you would notice) | Out | |
 | Injuries and fitness | Injuries with an expected return, fatigue, a "rest him this game" choice; medical staff lower the risk | In | WORLD_SPEC.md §2.2 |
 | Detailed medical centre (risk %, rehab plans) | — | Out | |
 
@@ -74,13 +76,14 @@ Status: **Built** = in the game today and stays · **In** = part of the design, 
 | Scouting with uncertain ratings | Ranges that narrow with scouting, never to zero; scouts by region; shortlist | In | WORLD_SPEC.md §6 |
 | Youth intake | European club academies, US colleges, a two-round draft with lottery | In | WORLD_SPEC.md §5 |
 | Contracts and free agency | Yearly wage (1–5 years America, 1–3 Europe), free agency days | In | WORLD_SPEC.md §7 |
+| Contract negotiation | **FM-style talks in two stages:** promises first, then terms (wage, years, signing bonus, raise, bonuses and clauses); the player's **patience** instead of an agent; counter-offers in words; "assistant: suggest an offer" (decided 29 Nov 2026) | In (L1) | WORLD_SPEC.md §7.4 |
 | Salary rules | **America Big League: salary cap "NBA-lite"** (cap, tax, hard ceiling, Bird rights, minimums, mid-level, trade matching). **Everyone else: club budget + buyouts.** **Europe Big League: payroll threshold** with 3 anchor players and under-23s excluded | In | GAME_FLOW.md §4 |
 | Development squad | Up to 5 players per club besides the 13-man first team | In | GAME_FLOW.md §5 |
 | Contract clauses | **Release clause, team or player option on the last year, simple bonuses** | In | WORLD_SPEC.md §7.3 |
 | Transfers | **Trades only between America Big League clubs; buyouts everywhere else**; AI clubs with plans; readable refusals | In | WORLD_SPEC.md §8 |
 | Draft | **America only** (18 clubs, 2 rounds), live draft room | In | GAME_FLOW.md §5.2 |
 | Loans | — | Out | |
-| Agents | — | Out | |
+| Agents | — (the player negotiates himself; his patience plays the agent's part; re-confirmed 29 Nov 2026) | Out | |
 
 ### 3.4 The club
 
@@ -143,7 +146,7 @@ On training, squad dynamics and media the owner gave no answer. These are the re
 and stay until the owner says otherwise:
 
 - **Training:** a weekly team focus plus one development focus per player.
-- **Squad dynamics:** morale, promises and short player chats. No hierarchy or social groups.
+- **Squad dynamics:** morale, promises, player chats and weekly team meetings (L1). No hierarchy or social groups.
 - **Media:** news feed plus rare press moments at big events.
 
 ---

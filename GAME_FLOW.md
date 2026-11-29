@@ -267,6 +267,9 @@ need:
 |---|---|---|
 | **Player page** | Is he good, getting better, worth his money, happy? | Attributes in groups, position fit, overall, stars, this season's and past seasons' stats, contract (wage, end, buyout), morale, personality, status tiles (FM: Player Overview; reference sheet `design/reference-v1.html`) |
 | **Squad** | Who plays where, who is unhappy, whose contract to handle, where we're short | Views (Overview, Stats, Attributes by group, Contracts), morale, fitness and injury, contract end and wage, depth by position (FM: Squad) |
+| **Player page: Happiness, Report** (L1) | Is he happy and why? Am I keeping my promises? Is he worth his place? | Morale with positives and negatives, trend, role and promises with kept/at risk/broken, relationship; the assistant's verdict, pros and cons, radar against the league, rank at his position (FM: Player Interaction, Overall Report) |
+| **Player chat, team meeting** (L1) | What do I say, and what will it do? | His situation (morale, role, personality, relationship), the answers by tone with their likely effect; the squad's moods and the assistant's advice (FM: Interaction, Team Meeting) |
+| **Contract talks** (L1, replaces the contract screen) | Which promises, which terms, how far to push? | His patience and last words, his interest with reasons, squad roles already given, the terms with locks, his likely answer, budget effect, the coach report (FM: Contract Negotiation) |
 | **Contract screen** | Keep him? At what wage and length? | His stats and minutes, ability and potential, age, current wage, demand, interest with its reasons, what the deal leaves of the budget or cap (FM: Contract Negotiation + Player Overview) |
 | **Free agents / player search** | Whom to sign, at what price? | §6.4 "Player lists outside your club" (FM: Player Search / Scouting, Overview and attribute views) |
 | **Match preparation, Tactics, Transfers** | (specified when their slices are briefed) | FM's Match Preview, Tactics and Transfers screens until then |
@@ -368,7 +371,7 @@ need:
 | Sidebar | Screens |
 |---|---|
 | **Home** | **Inbox** (news and decisions, with action buttons), next game card, league table, objective and job security. The table card has a tab per competition you are in and shows the **whole table**, paged if it doesn't fit. **During a competition's postseason** its tab shows the **playoffs** instead (current round first, then earlier rounds; each tie one line with the series score, which opens the box score), with a **Playoffs \| Table** switch; the full bracket stays on the competition's Playoffs tab. Owner's request during W2b, recorded 21 Nov 2026 |
-| **Squad** | First team, dev squad, academy, each a sortable table with three **views** (§6.4), **player page** (attributes in 5 groups with scout ranges, personality, history, contract with **Offer new contract** and **Release** (WORLD_SPEC §7.0), promises, "talk to him") |
+| **Squad** | First team, dev squad, academy, each a sortable table with three **views** (§6.4), **player page** with tabs **Overview, Happiness, Report, Season stats, Career, Contract** (attributes in 5 groups with scout ranges, personality in words, morale with its reasons, role and promises, relationship, the assistant's report, history, contract with **Offer new contract** and **Release**; "Talk to him"), **team meeting** (once a week), **contract talks** in two stages (WORLD_SPEC §2.1, §2.3, §7.4; L1) |
 | **Tactics** | **Game plan** (starting five, rotation, offence, defence, tempo, intensity, key matchup), **training** (team focus, individual focus) |
 | **Schedule** | Calendar of all your competitions, results, key games marked |
 | **Competitions** | Tables, play-in and playoff brackets, cups, league stats, awards, history |
@@ -390,7 +393,8 @@ Competitions, on the design canvas
 owner; screenshots go into the slice brief, because Claude Code can't open it). Approved mockups
 are linked from the slice brief that builds them.
 
-**Round 2, the reference sheet** (20 Nov 2026): [`design/reference-v1.html`](design/reference-v1.html)
+**Round 2, the reference sheet** (20 Nov 2026; L1 sheets added 29 Nov 2026: Promises, Terms,
+Happiness, Report, Chat, Meeting, approved by the owner): [`design/reference-v1.html`](design/reference-v1.html)
 in the repository, so Claude Code can open and screenshot it. It holds the **design system v1**
 (colours, rating bands, type, components, layout rules) and two screens drawn at 1366×768: the
 **Player profile** (look approved 20 Nov 2026; its attribute panel changes to the 21 attributes in
