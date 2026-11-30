@@ -80,4 +80,6 @@ export interface Life {
   tones?: string[];
   /** Day stamp of your last chat. */
   lastChat?: number;
+  /** Your last talk about his minutes: when, and his minutes a game then (he lets it rest a while, and while they rise). */
+  minutesTalk?: { at: number; mins: number };
 }

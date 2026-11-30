@@ -240,6 +240,7 @@ export function say(w: World, id: string, topic: Topic, answerId: string): Said 
       rel,
       tones: [...(life.tones ?? []), a.tone].slice(-CHAT.flatAfter),
       lastChat: now,
+      ...(topic === 'minutes' || topic === 'role' ? { minutesTalk: { at: now, mins: recentOf(w, id).length ? avgOf(recentOf(w, id), R.min) : 0 } } : {}),
       effects: v ? [...life.effects, { kind: 'chat' as const, value: v, until: now + LIFE.talkDays, text: v > 0 ? `${a.effect.includes('promise') ? 'Pleased with your promise' : 'Pleased with your talk'} (${topicShort(topic)})` : `Upset by your talk (${topicShort(topic)})` }] : life.effects,
       events: [...life.events, { at: now, text, good, kind: 'chat' as const }].slice(-6),
       ...(a.outcome.role ? { role: a.outcome.role } : {}),
@@ -288,8 +289,20 @@ function wantsToTalk(w: World, id: string, broke: Set<string>): HisTopic | null 
   const step = stepOf(life.score);
   if (broke.has(id)) return 'promise';
   if ((life.lowWeeks ?? 0) >= CHAT.leaveWeeks) return 'leave';
-  if ((life.shortWeeks ?? 0) >= CHAT.shortWeeks && (step === 'okay' || step === 'low' || step === 'very low')) return 'minutes';
+  if ((life.shortWeeks ?? 0) >= CHAT.shortWeeks && (step === 'okay' || step === 'low' || step === 'very low') && !restingMinutes(w, wp)) return 'minutes';
   return null;
+}
+
+/** He has had his talk about minutes and lets it rest: a promise still stands, it was recent, or his minutes are going up since. */
+function restingMinutes(w: World, wp: WorldPlayer): boolean {
+  const now = dayStamp(w);
+  const life = lifeOf(wp);
+  if (life.promises.some((p) => (p.kind === 'minutes' || p.kind === 'start' || p.kind === 'role') && p.state !== 'broken' && p.until >= now)) return true;
+  const t = life.minutesTalk;
+  if (!t) return false;
+  if (now - t.at < CHAT.minutesAgainDays) return true;
+  const recent = recentOf(w, wp.p.id);
+  return recent.length > 0 && avgOf(recent, R.min) >= t.mins + CHAT.risingBy;
 }
 
 /**

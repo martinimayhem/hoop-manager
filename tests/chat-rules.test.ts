@@ -10,7 +10,7 @@ import type { World, WorldPlayer } from '../src/game/world/types';
 import { advance, finishGameDay, humanGameToday, inputFor, outputFrom, playInput, playOf, simulateInputs, startSeason } from '../src/game/season/play';
 import { answerRequest, openDecisions, ovr } from '../src/game/season/contracts';
 import { bandOf, lifeOf, rankRoles, roleOf, weeklyLife, withLife } from '../src/game/life/life';
-import { answerChatsAuto, chatsToStart, requestText, voiceOf, weeklyChats } from '../src/game/life/chats';
+import { answerChatsAuto, chatsToStart, requestText, say, voiceOf, weeklyChats } from '../src/game/life/chats';
 import { LIFE } from '../src/game/life/tuning';
 import { cupsOf } from '../src/game/season/post';
 
@@ -65,6 +65,29 @@ describe('who asks to talk (WORLD_SPEC §2.1): below his band 3 weeks running AN
     expect(chatsToStart(low, new Set()).some((x) => x.id === starter && x.topic === 'minutes')).toBe(true);
     const good = withLife(short, starter, (l) => ({ ...l, score: 70 }));
     expect(chatsToStart(good, new Set()).some((x) => x.id === starter)).toBe(false);
+  });
+});
+
+describe('after a talk about minutes he lets it rest; how long depends on your answer (owner, 30 Nov 2026)', () => {
+  const w0 = on(made(euroClub), 70);
+  const id = clubById(w0, euroClub)!.roster.find((x) => roleOf(w0, w0.players[x]) === 'starter')!;
+  const short = played(withLife(w0, id, (l) => ({ ...l, score: 40, shortWeeks: 3 })), id, [6, 6, 6, 6, 6]);
+  const later = (w: World, days: number) => ({ ...w, play: { ...w.play!, day: 70 + days } });
+  const asks = (w: World) => chatsToStart(w, new Set()).some((x) => x.id === id && x.topic === 'minutes');
+  it('WHEN you told him to earn them THEN he does not ask again for 8 weeks; after that, still short, he does', () => {
+    const told = say(short, id, 'minutes', 'm-firm').w;
+    expect(asks(later(told, 35))).toBe(false);
+    expect(asks(later(told, 49))).toBe(false);
+    expect(asks(later(told, 56))).toBe(true);
+  });
+  it('WHEN you promised more minutes THEN he does not ask while the promise stands, nor while his minutes go up', () => {
+    const promised = say(short, id, 'minutes', 'm-calm').w;
+    expect(lifeOf(promised.players[id]).promises.some((p) => p.kind === 'minutes')).toBe(true);
+    expect(asks(later(promised, 35))).toBe(false);
+    // The promise over (not broken) and two months on: his minutes went up from 6 to 9, still short: he lets it rest.
+    const over = withLife(promised, id, (l) => ({ ...l, promises: [] }));
+    expect(asks(played(later(over, 63), id, [9, 9, 9, 9, 9]))).toBe(false);
+    expect(asks(played(later(over, 63), id, [6, 6, 6, 6, 6]))).toBe(true);
   });
 });
 

@@ -1060,6 +1060,19 @@
   line-height: 1.5;
   color: var(--ds-text-2);
 }
+.ds-nowrap {
+  white-space: nowrap;
+}
+/* The reading pane is narrow on some windows: its detail rows wrap, never cut off. */
+.ds-reader .ds-tbl td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.ds-reader .ds-tbl td:first-child {
+  white-space: nowrap;
+}
 .ds-reader-actions {
   display: flex;
   flex-wrap: wrap;

@@ -212,7 +212,7 @@ function Reader({ w, msg, nav, onDecision, onPrepare }: { w: World; msg?: Msg; n
           </h3>
           <span className="ds-muted">
             {msg.sender ? <PlayerLink id={msg.sender} /> : <LinkedText text={msg.from} />}
-            {msg.m.kind === 'result' && msg.m.text.includes(', ') ? <> · <LinkedText text={msg.m.text.split(', ').slice(1).join(', ')} /></> : ''} · {msg.m.day >= 0 ? shortDate(w.season, msg.m.day) : 'before the season'}
+            {msg.m.kind === 'result' && msg.m.text.includes(', ') ? <> · <LinkedText text={msg.m.text.split(', ').slice(1).join(', ')} /></> : ''} · <span className="ds-nowrap">{msg.m.day >= 0 ? shortDate(w.season, msg.m.day) : 'before the season'}</span>
           </span>
           {msg.open && <span className="ds-tag">Decision</span>}
         </div>
@@ -230,7 +230,7 @@ function Reader({ w, msg, nav, onDecision, onPrepare }: { w: World; msg?: Msg; n
             <tr>
               <td>{ROLE_NAME[roleOf(w, wp)]}</td>
               <td>
-                {recentOf(w, wp.p.id).length ? `${avgOf(recentOf(w, wp.p.id), R.min).toFixed(1)} min a game` : 'no games yet'}, expects {bandOf(w, wp, roleOf(w, wp))[0]}+
+                {recentOf(w, wp.p.id).length ? `Now ${avgOf(recentOf(w, wp.p.id), R.min).toFixed(1)} min a game (last ${recentOf(w, wp.p.id).length})` : 'No games yet'}, expects {bandOf(w, wp, roleOf(w, wp))[0]}+
               </td>
             </tr>
             <tr>

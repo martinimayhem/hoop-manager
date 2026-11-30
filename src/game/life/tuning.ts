@@ -151,6 +151,14 @@ export const CHAT = {
   /** He asks to talk: below his minutes band this many weeks running (and morale okay or lower); very low this many weeks: wants to leave. */
   shortWeeks: 3,
   leaveWeeks: 4,
+  /**
+   * After a talk about his minutes (owner, 30 Nov 2026: "it depends on the answer"): while a promise
+   * about his minutes, start or role stands, the promise speaks for him (he comes back only if it
+   * breaks); otherwise he lets it rest this many days, and doesn't ask while his minutes a game are
+   * this much above what they were at the talk.
+   */
+  minutesAgainDays: 56,
+  risingBy: 1.5,
   /** Form: points a minute in his last games this share above or below his season's. */
   formShare: 0.25,
   /** A minutes promise: this many more minutes than now, at least his band. */
