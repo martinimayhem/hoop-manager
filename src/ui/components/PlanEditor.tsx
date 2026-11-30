@@ -1,3 +1,4 @@
+import { boxName } from './BoxScoreTable';
 // Edits a game plan: who's on court, sub order, offence, defence, tempo and (advanced) the key matchup.
 // Used before the match (starting five) and during timeouts/breaks (the five on court now).
 
@@ -110,8 +111,8 @@ export function PlanEditor({ team, opponent, plan, onChange, live, side, dressed
           <span className="player-cell">
             <Portrait player={p} side={side} size={24} />
             <ShirtNumber player={p} side={side} />
-            <span className="brk-name" title={p.archetype}>
-              {p.name}
+            <span className="brk-name" title={`${p.name} · ${p.archetype}`}>
+              {boxName(p.name)}
             </span>
             {sitsOut && (
               <span className="tag" title={`Last in the sub order: not in the ${dressed} who dress`}>

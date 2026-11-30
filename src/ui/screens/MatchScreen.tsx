@@ -1,3 +1,4 @@
+import { boxName } from '../components/BoxScoreTable';
 import { SPEED_KEY, VIEW_3D_KEY } from './MainMenu';
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -619,7 +620,7 @@ function TeamPanel({ m, side, view, human }: { m: LiveMatch; side: Side; view: T
         <span className="pl-name">
           <ShirtNumber player={p} side={side} />
           {/* The name gives way before the position does. */}
-          <span className="pl-n" title={p.name}>{p.name}</span>
+          <span className="pl-n" title={p.name}>{boxName(p.name)}</span>
           <span className="pl-pos muted">{p.position}</span>
           {goingOut && <span className="pending">
               <Icon name="down" /> out

@@ -7,7 +7,7 @@ import { clubById, takeOver } from '../src/game/world/query';
 import type { World, WorldPlayer } from '../src/game/world/types';
 import { startSeason } from '../src/game/season/play';
 import { interest, Market, ovr } from '../src/game/season/contracts';
-import { bondOf, checkPromise, lifeOf, moraleView, personalityWords, promise, rankRoles, roleOf, stepOf, weeklyLife, withLife } from '../src/game/life/life';
+import { bandOf, bondOf, checkPromise, lifeOf, moraleView, personalityWords, promise, rankRoles, roleOf, stepOf, weeklyLife, withLife } from '../src/game/life/life';
 import { signedLife } from '../src/game/life/sign';
 import { LIFE } from '../src/game/life/tuning';
 
@@ -53,15 +53,14 @@ describe('personality in words (WORLD_SPEC §2.1, as in FM)', () => {
 });
 
 describe('squad roles (WORLD_SPEC §2.1)', () => {
-  it('WHEN no role is agreed THEN his rank by overall sets it: star (4★+) or starter, starters to 5, sixth man, rotation to 9, bench', () => {
+  it('WHEN no role is agreed THEN five start (the best at each position; owner, 29 Nov 2026), then by overall the sixth man, three in the rotation, the bench', () => {
     const w = made.w;
     const roles = rankRoles(w, clubById(w, CLUB)!);
-    const order = ranked(w).map((id) => roles.get(id));
-    expect(['star', 'starter']).toContain(order[0]);
-    expect(order.slice(1, 5).every((r) => r === 'starter')).toBe(true);
-    expect(order[5]).toBe('sixth');
-    expect(order.slice(6, 9).every((r) => r === 'rotation' || r === 'prospect')).toBe(true);
-    expect(order.slice(9).every((r) => r === 'bench' || r === 'prospect')).toBe(true);
+    const rest = ranked(w).filter((id) => roles.get(id) !== 'starter' && roles.get(id) !== 'star').map((id) => roles.get(id));
+    expect(ranked(w).filter((id) => roles.get(id) === 'starter' || roles.get(id) === 'star').length).toBe(5);
+    expect(rest[0] === 'sixth' || rest[0] === 'prospect').toBe(true);
+    expect(rest.slice(1, 4).every((r) => r === 'rotation' || r === 'prospect')).toBe(true);
+    expect(rest.slice(4).every((r) => r === 'bench' || r === 'prospect')).toBe(true);
   });
   it('WHEN a role is agreed in his contract THEN that is his role', () => {
     const id = ranked(made.w)[12];
@@ -71,14 +70,16 @@ describe('squad roles (WORLD_SPEC §2.1)', () => {
 });
 
 describe("morale's reasons move it the right way, by about the right amount (WORLD_SPEC §2.1)", () => {
-  const starter = ranked(made.w)[1];
-  const benchman = ranked(made.w)[11];
+  const starter = ranked(made.w).find((id) => roleOf(made.w, made.w.players[id]) === 'starter')!;
+  const benchman = ranked(made.w).filter((id) => roleOf(made.w, made.w.players[id]) === 'bench').slice(-1)[0];
+  // His band (a European club: 40-minute games, so 22–28 for a starter).
+  const lo = bandOf(made.w, made.w.players[starter], 'starter')[0];
   const base = plain(plain(on(made.w, 70), starter), benchman);
 
-  it('WHEN a starter plays well under 26 minutes THEN up to −20; in his band +4; a bench player playing big minutes THEN positive', () => {
-    expect(reason(played(base, starter, [10, 10, 10, 10, 10]), starter, 'minutes')).toBeCloseTo(-LIFE.minutesMax);
-    expect(reason(played(base, starter, [22, 22, 22, 22, 22]), starter, 'minutes')).toBeCloseTo(-5);
-    expect(reason(played(base, starter, [30, 30, 30, 30, 30]), starter, 'minutes')).toBe(LIFE.inBand);
+  it('WHEN a starter plays well under his band THEN up to −20; in his band +4; a bench player playing big minutes THEN positive', () => {
+    expect(reason(played(base, starter, [2, 2, 2, 2, 2]), starter, 'minutes')).toBeCloseTo(-LIFE.minutesMax);
+    expect(reason(played(base, starter, [lo - 4, lo - 4, lo - 4, lo - 4, lo - 4]), starter, 'minutes')).toBeCloseTo(-4 * LIFE.perMinuteShort);
+    expect(reason(played(base, starter, [lo + 2, lo + 2, lo + 2, lo + 2, lo + 2]), starter, 'minutes')).toBe(LIFE.inBand);
     expect(reason(played(base, benchman, [20, 20, 20, 20, 20]), benchman, 'minutes')).toBeGreaterThan(LIFE.inBand);
     expect(reason(played(base, benchman, [4, 4, 4, 4, 4]), benchman, 'minutes')).toBe(LIFE.inBand);
   });
@@ -114,7 +115,7 @@ describe("morale's reasons move it the right way, by about the right amount (WOR
     expect(reason(w, starter, 'talks')).toBeCloseTo(LIFE.talksMax);
   });
   it('WHEN he has a hot temper (15+) THEN negatives count 1.5×; WHEN he is professional (15+) THEN 0.75×; WHEN loyal (15+) THEN +5', () => {
-    const w = played(base, starter, [22, 22, 22, 22, 22]);
+    const w = played(base, starter, [lo - 4, lo - 4, lo - 4, lo - 4, lo - 4]);
     const plainV = reason(w, starter, 'minutes');
     const hot = set(w, starter, (wp) => ({ ...wp, personality: { ...wp.personality, temperament: 16 } }));
     const pro = set(w, starter, (wp) => ({ ...wp, personality: { ...wp.personality, professionalism: 16 } }));

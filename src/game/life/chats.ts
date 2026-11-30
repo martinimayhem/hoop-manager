@@ -10,7 +10,7 @@ import { dayStamp } from '../season/contracts';
 import type { InboxItem } from '../season/types';
 import { clubById } from '../world/query';
 import type { World, WorldPlayer } from '../world/types';
-import { avgOf, bandOf, lowerFirst, isAmbitious, isHotHeaded, isProfessional, lifeOf, moraleView, promise, promiseWhat, R, recentOf, roleOf, stepOf, withLife } from './life';
+import { avgOf, bandOf, lowerFirst, roleAs, isAmbitious, isHotHeaded, isProfessional, lifeOf, moraleView, promise, promiseWhat, R, recentOf, roleOf, stepOf, withLife } from './life';
 import { CHAT, LIFE } from './tuning';
 import { ROLE_NAME, type LifePromise, type Role } from './types';
 
@@ -146,12 +146,11 @@ export function chatFor(w: World, id: string, topic: Topic): Chat {
   const answers: Answer[] = [];
   let opening = '';
   let his = false;
-  const short = (): string => (mins !== null ? `${Math.round(mins)} minutes a game` : 'These minutes');
 
   switch (topic) {
     case 'minutes': {
       his = true;
-      opening = `"Coach, I didn't come here to sit. ${short()} isn't me. I can do more for this team, and I think you know it."`;
+      opening = openingFor(w, wp, 'minutes');
       const want = Math.max(lo, Math.round((mins ?? 0) + t.minutesStep));
       answers.push(answer(w, wp, 'm-calm', 'calm', '"You\'re important to us. Your minutes will go up as the season goes on."', t.promiseCalm, '"Alright. I\'ll hold you to that."', ['he accepts, for now'], { promise: { kind: 'minutes', minutes: want, source: 'chat' } }));
       answers.push(answer(w, wp, 'm-role', 'calm', `"The team needs you ${role === 'bench' ? 'ready off the bench' : 'in your role'}. That's your part, and it matters."`, amb ? t.dismissAmbitious : t.dismiss, amb ? '"That\'s not good enough for me."' : '"Fine. I\'ll be ready."', amb ? ['ambitious players dislike this'] : []));
@@ -162,8 +161,7 @@ export function chatFor(w: World, id: string, topic: Topic): Chat {
     case 'promise': {
       his = true;
       const broken = lifeOf(wp).promises.filter((p) => p.state === 'broken').slice(-1)[0];
-      const what = broken ? lowerFirst(promiseWhat(broken, w)) : 'something';
-      opening = `"You promised me: ${what}. That didn't happen. Why should I believe you now?"`;
+      opening = openingFor(w, wp, 'promise');
       if (broken && broken.kind !== 'start') answers.push(answer(w, wp, 'p-fix', 'promise', '"You\'re right. I\'ll put it right, starting now."', t.promiseCalm, '"Last chance, coach."', ['a second chance'], { promise: { ...broken, source: 'chat' } as LifePromise }));
       answers.push(answer(w, wp, 'p-calm', 'calm', '"Things changed. The team has to come first, and I\'m sorry."', pro ? t.sorryPro : t.sorry, pro ? '"I get it. I don\'t like it."' : '"Sorry doesn\'t give me minutes."'));
       answers.push(answer(w, wp, 'p-firm', 'firm', '"I make the decisions here. You\'ll play when I say so."', hot ? t.firmHot : pro ? t.bossPro : t.boss, hot ? '"Then we have a problem."' : '"Right."', hot ? ['he is short-tempered: risky'] : []));
@@ -171,7 +169,7 @@ export function chatFor(w: World, id: string, topic: Topic): Chat {
     }
     case 'leave': {
       his = true;
-      opening = '"I\'m not happy here, coach. I think it\'s time for me to move on."';
+      opening = openingFor(w, wp, 'leave');
       answers.push(answer(w, wp, 'l-calm', 'calm', '"You\'re part of our plans. Give it a few weeks and it will turn."', loyal ? t.stayLoyal : t.stay, loyal ? '"This club means a lot to me. I\'ll try."' : '"A few weeks. Then we talk again."'));
       const bigger = up(role);
       if (bigger) answers.push(answer(w, wp, 'l-role', 'promise', `"You'll get a bigger role: ${ROLE_NAME[bigger].toLowerCase()}. You have my word."`, t.promiseBig, '"Then I\'ll stay and show you."', [], { promise: { kind: 'role', role: bigger, source: 'chat' } }));
@@ -274,39 +272,170 @@ export function openChat(w: World, id: string): (InboxItem & { decision: { kind:
 /** Players who want a word this week (after the weekly update): too few minutes, a broken promise, wanting to leave. */
 export function chatsToStart(w: World, broke: Set<string>): { id: string; topic: HisTopic }[] {
   const out: { id: string; topic: HisTopic }[] = [];
-  const now = dayStamp(w);
   for (const club of w.clubs)
     for (const id of club.roster) {
-      const wp = w.players[id];
-      const life = lifeOf(wp);
-      if (life.lastChat !== undefined && now - life.lastChat < CHAT.askEveryDays) continue;
-      const step = stepOf(life.score);
-      if (broke.has(id)) out.push({ id, topic: 'promise' });
-      else if ((life.lowWeeks ?? 0) >= CHAT.leaveWeeks) out.push({ id, topic: 'leave' });
-      else if ((life.shortWeeks ?? 0) >= CHAT.shortWeeks && (step === 'okay' || step === 'low' || step === 'very low')) out.push({ id, topic: 'minutes' });
+      const topic = wantsToTalk(w, id, broke);
+      if (topic) out.push({ id, topic });
     }
   return out;
 }
 
-/** Each week: your players' requests go to your inbox (decisions); AI clubs' managers answer theirs at once. */
+/** Why he wants a word now, or null (WORLD_SPEC §2.1): asked or talked to in the last four weeks: not again yet. */
+function wantsToTalk(w: World, id: string, broke: Set<string>): HisTopic | null {
+  const wp = w.players[id];
+  const life = lifeOf(wp);
+  if (life.lastChat !== undefined && dayStamp(w) - life.lastChat < CHAT.askEveryDays) return null;
+  const step = stepOf(life.score);
+  if (broke.has(id)) return 'promise';
+  if ((life.lowWeeks ?? 0) >= CHAT.leaveWeeks) return 'leave';
+  if ((life.shortWeeks ?? 0) >= CHAT.shortWeeks && (step === 'okay' || step === 'low' || step === 'very low')) return 'minutes';
+  return null;
+}
+
+/**
+ * Each week, per club, at most one player starts a chat (owner, 29 Nov 2026): the most unhappy of
+ * those who want one; the others wait their turn in a queue (a broken promise is remembered there),
+ * and drop out once their reason has gone. Yours goes to your inbox (a decision); an AI club's manager
+ * answers his at once.
+ */
 export function weeklyChats(w: World, broke: Set<string>): World {
   const me = w.human?.club;
   let cur = w;
   const counts = { ...(w.play?.chats ?? {}) };
-  for (const { id, topic } of chatsToStart(w, broke)) {
-    const wp = cur.players[id];
-    counts[wp.club!] = (counts[wp.club!] ?? 0) + 1;
-    if (wp.club === me) {
-      if (openChat(cur, id)) continue;
+  const queues: Record<string, { id: string; topic: HisTopic }[]> = {};
+  const fresh = new Map(chatsToStart(w, broke).map((x) => [x.id, x.topic]));
+  for (const club of w.clubs) {
+    const waiting = (w.play?.chatQueue?.[club.id] ?? []).filter((q) => club.roster.includes(q.id));
+    const byId = new Map<string, HisTopic>();
+    // Still wanting it: a queued broken promise stays; minutes and leaving only while the reason lasts.
+    for (const q of waiting) if (q.topic === 'promise' || wantsToTalk(w, q.id, new Set()) === q.topic) byId.set(q.id, q.topic);
+    for (const id of club.roster) {
+      const t = fresh.get(id);
+      if (t && (t === 'promise' || !byId.has(id))) byId.set(id, t);
+    }
+    if (club.id === me) for (const id of [...byId.keys()]) if (openChat(cur, id)) byId.delete(id);
+    if (!byId.size) continue;
+    const order = [...byId.entries()].sort((a, b) => lifeOf(w.players[a[0]]).score - lifeOf(w.players[b[0]]).score || (a[0] < b[0] ? -1 : 1));
+    const [[id, topic], ...rest] = order;
+    if (rest.length) queues[club.id] = rest.map(([qid, qt]) => ({ id: qid, topic: qt }));
+    counts[club.id] = (counts[club.id] ?? 0) + 1;
+    if (club.id === me) {
       const p = cur.play!;
-      cur = { ...cur, play: { ...p, inbox: [...p.inbox, { day: Math.max(0, p.day), kind: 'decision', text: `${wp.p.name} wants to talk to you: ${TOPIC_NAME[topic].toLowerCase()}.`, decision: { kind: 'chat', player: id, topic } }] } };
+      cur = { ...cur, play: { ...p, inbox: [...p.inbox, { day: Math.max(0, p.day), kind: 'decision', text: requestText(cur, id, topic), decision: { kind: 'chat', player: id, topic } }] } };
       // Asked: not again until you have talked.
       cur = withLife(cur, id, (l) => ({ ...l, lastChat: dayStamp(cur) }));
     } else cur = aiAnswers(cur, id, topic);
   }
-  return cur.play ? { ...cur, play: { ...cur.play, chats: counts } } : cur;
+  return cur.play ? { ...cur, play: { ...cur.play, chats: counts, chatQueue: queues } } : cur;
 }
 
+// ---------------------------------------------------------------------------
+// His words: personal (his name, his minutes against his role or the promise), in his own voice
+
+type Voice = 'ambitious' | 'hot' | 'pro' | 'loyal' | 'plain';
+/** The trait that speaks loudest in him. */
+export function voiceOf(wp: WorldPlayer): Voice {
+  const p = wp.personality;
+  const traits: [Voice, number][] = [
+    ['hot', p.temperament >= LIFE.hotTemper ? p.temperament : 0],
+    ['ambitious', p.ambition >= LIFE.traitHigh ? p.ambition : 0],
+    ['pro', p.professionalism >= LIFE.professional ? p.professionalism : 0],
+    ['loyal', p.loyalty >= LIFE.loyal ? p.loyalty : 0],
+  ];
+  const top = traits.sort((a, b) => b[1] - a[1])[0];
+  return top[1] > 0 ? top[0] : 'plain';
+}
+
+/** What he has had: minutes and starts over his last games, against his role's band. */
+function factsOf(w: World, wp: WorldPlayer) {
+  const role = roleOf(w, wp);
+  const [lo] = bandOf(w, wp, role);
+  const r = recentOf(w, wp.p.id);
+  const m = avgOf(r, R.min);
+  const starts = r.reduce((s, x) => s + x[R.started], 0);
+  const club = wp.club ? clubById(w, wp.club) : undefined;
+  return { role, lo, m: m.toFixed(1), n: r.length, starts, club: club?.name ?? 'this club', first: wp.p.name.split(' ')[0], next: nextGame(w)?.name };
+}
+
+/** The inbox message when he asks to see you: who, why in numbers, and a sentence in his voice. */
+export function requestText(w: World, id: string, topic: HisTopic): string {
+  const wp = w.players[id];
+  const f = factsOf(w, wp);
+  const v = voiceOf(wp);
+  const roleWord = lowerFirst(ROLE_NAME[f.role]);
+  if (topic === 'minutes') {
+    const fact = `${wp.p.name} has played ${f.m} minutes a game in his last ${f.n} games; ${roleAs(f.role)} he expects ${f.lo} or more.`;
+    const voice: Record<Voice, string> = {
+      ambitious: `${f.first} thinks he should be playing a bigger part at ${f.club} and wants you to tell him how.`,
+      hot: `${f.first} is angry: he started ${f.starts} of those ${f.n} games and wants it sorted now.`,
+      pro: `${f.first} asks what he has to do in training to earn more than ${f.m} minutes.`,
+      loyal: `${f.first} loves ${f.club}, but ${f.m} minutes a game is not enough for a ${roleWord}.`,
+      plain: `${f.first} would like a word${f.next ? ` before the game against ${f.next}` : ' this week'}.`,
+    };
+    return `${fact} ${voice[v]}`;
+  }
+  if (topic === 'promise') {
+    const p = lifeOf(wp).promises.filter((x) => x.state === 'broken').slice(-1)[0];
+    const what = p ? lowerFirst(promiseWhat(p, w)) : 'what you said';
+    const fact = `${wp.p.name} says you broke your promise to him (${what})${p?.note ? `: ${p.note}` : ''}.`;
+    const voice: Record<Voice, string> = {
+      ambitious: `${f.first} wants to know whether ${f.club} still sees him as a ${roleWord}.`,
+      hot: `${f.first} is furious and wants to know why your word on ${what} meant nothing.`,
+      pro: `${f.first} accepts that plans change, but wants you to explain it about ${what}.`,
+      loyal: `${f.first} trusted you on ${what} and is hurt that it came to nothing.`,
+      plain: `${f.first} wants to talk about ${what} with you.`,
+    };
+    return `${fact} ${voice[v]}`;
+  }
+  const negatives = moraleView(w, wp).reasons.filter((r) => r.value < 0).sort((a, b) => a.value - b.value).slice(0, 2).map((r) => lowerFirst(r.text));
+  const weeks = lifeOf(wp).lowWeeks ?? 0;
+  const fact = `${wp.p.name} has been very unhappy for ${weeks} weeks${negatives.length ? `: ${negatives.join('; ')}` : ''}.`;
+  const voice: Record<Voice, string> = {
+    ambitious: `${f.first} thinks his career needs a move away from ${f.club}.`,
+    hot: `${f.first} says he has had enough of ${f.club} after ${weeks} bad weeks.`,
+    pro: `${f.first} asks, quietly, to talk about his future after ${weeks} hard weeks.`,
+    loyal: `${f.first} never wanted to leave ${f.club}, but after ${weeks} weeks he is thinking about it.`,
+    plain: `${f.first} wants to talk about leaving ${f.club}.`,
+  };
+  return `${fact} ${voice[v]}`;
+}
+
+/** His opening words in the chat, in his voice. */
+function openingFor(w: World, wp: WorldPlayer, topic: HisTopic): string {
+  const f = factsOf(w, wp);
+  const v = voiceOf(wp);
+  const roleWord = lowerFirst(ROLE_NAME[f.role]);
+  if (topic === 'minutes') {
+    const say: Record<Voice, string> = {
+      ambitious: `Coach, ${f.m} minutes a game? I didn't come to ${f.club} to sit. A ${roleWord} plays ${f.lo} or more, and I can do more than that.`,
+      hot: `${f.m} minutes. Seriously? I've started ${f.starts} of the last ${f.n}. I want answers, coach, and I want them now.`,
+      pro: `Coach, I'm on ${f.m} minutes a game and a ${roleWord} should get ${f.lo}. Tell me what I need to do and I'll do it.`,
+      loyal: `I love this club, coach, you know that. But ${f.m} minutes a game isn't enough for a ${roleWord}.`,
+      plain: `Coach, can we talk about my minutes? ${f.m} a game, and a ${roleWord} should be playing ${f.lo} or more.`,
+    };
+    return `"${say[v]}"`;
+  }
+  if (topic === 'promise') {
+    const p = lifeOf(wp).promises.filter((x) => x.state === 'broken').slice(-1)[0];
+    const what = p ? lowerFirst(promiseWhat(p, w)) : 'something';
+    const say: Record<Voice, string> = {
+      ambitious: `You told me: ${what}. It didn't happen. Do you still see me as a ${roleWord} here?`,
+      hot: `You promised me: ${what}. That was a lie. Why should I ever believe you again?`,
+      pro: `You promised me: ${what}. It didn't happen. I'd like to understand why.`,
+      loyal: `I trusted you on ${what}, coach. It hurts that it came to nothing.`,
+      plain: `You promised me: ${what}. That didn't happen. Why should I believe you now?`,
+    };
+    return `"${say[v]}"`;
+  }
+  const say: Record<Voice, string> = {
+    ambitious: `I need to think about my career, coach. I don't see it going anywhere at ${f.club}.`,
+    hot: `I've had enough. I want out of ${f.club}.`,
+    pro: `Coach, I've given everything, but I'm not happy. I think it's time to talk about my future.`,
+    loyal: `It hurts to say it, coach. ${f.club} is my club, but I'm not happy any more.`,
+    plain: `I'm not happy here, coach. I think it's time for me to move on.`,
+  };
+  return `"${say[v]}"`;
+}
 /**
  * An AI club's manager answers: the best likely effect without a promise. Its rotation never changes
  * for one (the lab showed AI promises in chats broke two times in three, again and again), so AI clubs

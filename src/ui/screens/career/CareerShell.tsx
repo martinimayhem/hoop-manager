@@ -22,7 +22,8 @@ import { NextIcon } from '../../icons';
 import { useNav, type Route } from '../../nav';
 import { Badge, moneyLine } from './parts';
 import { ClubPage, CompetitionsScreen, CompetitionTable, PlayerPage, SquadScreen, type Nav, type View } from './screens';
-import { GameScreen, HomeScreen, ScheduleScreen, TacticsScreen } from './season';
+import { GameScreen, ScheduleScreen, TacticsScreen } from './season';
+import { HomeScreen } from './home';
 import { ChatScreen, MeetingScreen } from './talk';
 import './career.css';
 
@@ -64,6 +65,10 @@ function itemOf(w: World, v: View): Item {
   }
 }
 
+/** Short forms for the path when it doesn't fit (never cut off with "…"). */
+const surname = (name?: string) => (name ?? '?').split(' ').slice(-1)[0];
+const shortComp = (name: string) => name.replace('Big League · ', 'BL ').replace('Division ', 'Div ').replace(' League', '');
+
 /** The path to a screen, every part leading to its own screen. */
 export function crumbsOf(w: World, slot: number, v: View): Crumb[] {
   const at = (view: View): Route => ({ s: 'career', slot, view });
@@ -74,7 +79,7 @@ export function crumbsOf(w: World, slot: number, v: View): Crumb[] {
     if (!club) return [comps];
     if (clubId === w.human?.club) return [{ label: 'Squad', route: at({ kind: 'squad' }) }];
     const league = leagueOf(w, clubId);
-    return [comps, { label: league.name, route: at({ kind: 'competition', id: league.id }) }, { label: club.name, route: at({ kind: 'club', id: clubId }) }];
+    return [comps, { label: league.name, short: shortComp(league.name), route: at({ kind: 'competition', id: league.id }) }, { label: club.name, short: club.city, route: at({ kind: 'club', id: clubId }) }];
   };
   switch (v.kind) {
     case 'home':
@@ -88,12 +93,12 @@ export function crumbsOf(w: World, slot: number, v: View): Crumb[] {
     case 'competitions':
       return [comps];
     case 'competition':
-      return [comps, { label: competitionById(w, v.id)?.name ?? '?', route: at(v) }];
+      return [comps, { label: competitionById(w, v.id)?.name ?? '?', short: shortComp(competitionById(w, v.id)?.name ?? '?'), route: at(v) }];
     case 'club':
       return v.id === w.human?.club ? [{ label: 'Club', route: at(v) }] : clubTrail(v.id);
     case 'player': {
       const wp = w.players[v.id];
-      return [...(wp?.club ? clubTrail(wp.club) : [comps]), { label: wp?.p.name ?? '?', route: at(v) }];
+      return [...(wp?.club ? clubTrail(wp.club) : [comps]), { label: wp?.p.name ?? '?', short: surname(wp?.p.name), route: at(v) }];
     }
     case 'game': {
       const g = w.play?.games[Number(v.id)];
@@ -122,12 +127,12 @@ export function crumbsOf(w: World, slot: number, v: View): Crumb[] {
       return [comps, { label: 'History', route: at(v) }];
     case 'contracts':
       return v.id
-        ? [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: w.players[v.id]?.p.name ?? '?', route: at({ kind: 'player', id: v.id }) }, { label: 'Contract', route: at(v) }]
+        ? [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: w.players[v.id]?.p.name ?? '?', short: surname(w.players[v.id]?.p.name), route: at({ kind: 'player', id: v.id }) }, { label: 'Contract', route: at(v) }]
         : [home, { label: 'Contracts', route: at(v) }];
     case 'freeagents':
       return [home, { label: 'Free agents', route: at(v) }];
     case 'chat':
-      return [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: w.players[v.id]?.p.name ?? '?', route: at({ kind: 'player', id: v.id }) }, { label: 'Talk', route: at(v) }];
+      return [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: w.players[v.id]?.p.name ?? '?', short: surname(w.players[v.id]?.p.name), route: at({ kind: 'player', id: v.id }) }, { label: 'Talk', route: at(v) }];
     case 'meeting':
       return [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: 'Team meeting', route: at(v) }];
   }
@@ -218,7 +223,7 @@ export function CareerShell({ world, slot, view, actions }: { world: World; slot
                   {comps.map((c, i) => (
                     <span key={c.id}>
                       {i > 0 && ' · '}
-                      <CompLink id={c.id} /> {placeIn(world, c.id, mine.id)}
+                      <CompLink id={c.id} name={shortComp(c.name)} /> {placeIn(world, c.id, mine.id)}
                     </span>
                   ))}
                 </span>
@@ -292,7 +297,7 @@ export function CareerShell({ world, slot, view, actions }: { world: World; slot
         </nav>
 
         <main className="cr-main">
-          {view.kind === 'home' && <HomeScreen w={world} nav={nav} onPrepare={actions.onPrepare} onDecision={actions.deals.onDecision} />}
+          {view.kind === 'home' && <HomeScreen w={world} nav={nav} onPrepare={actions.onPrepare} onDecision={actions.deals.onDecision} onRead={(i) => actions.onLife({ ...world, play: { ...playOf(world), inbox: playOf(world).inbox.map((m, k) => (k === i ? { ...m, read: true as const } : m)) } })} />}
           {view.kind === 'squad' && <SquadScreen w={world} club={mine} nav={nav} />}
           {view.kind === 'tactics' && <TacticsScreen w={world} onPlan={actions.onPlan} />}
           {view.kind === 'schedule' && <ScheduleScreen w={world} nav={nav} />}

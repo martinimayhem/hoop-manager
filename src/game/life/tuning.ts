@@ -12,7 +12,7 @@ export const LIFE = {
   modelProfessional: 18,
 
   // ---- Squad roles (spec: star if 4★+, then starters; under 21 with high potential = prospect) ----
-  /** Rank by overall in the first team: 1 = star player (if 4★+, else starter), to 5 starters, 6 sixth man, 7–9 rotation, the rest bench. */
+  /** The best at each position start (the best of them is the star if 4★+); then by overall 6 sixth man, 7–9 rotation, the rest bench. */
   starStars: 4,
   starters: 5,
   sixthMan: 6,
@@ -20,16 +20,21 @@ export const LIFE = {
   /** A prospect: under this age, potential at least this far above his overall, outside the top six. */
   prospectUnder: 21,
   prospectGap: 8,
-  /** Expected minutes a game per role (spec): [from, to]. A prospect expects some minutes from 20. */
+  /**
+   * Expected minutes a game per role in a 48-minute game: [from, to]. Fitted to how the match engine
+   * shares minutes (owner, 29 Nov 2026; the spec's were star 32+, sixth man 20–28, rotation 12–22). In
+   * 40-minute (FIBA) games every band is scaled by 40/48. A prospect expects some minutes from 20.
+   */
   bands: {
-    star: [32, 48],
+    star: [30, 48],
     starter: [26, 34],
-    sixth: [20, 28],
-    rotation: [12, 22],
+    sixth: [12, 20],
+    rotation: [8, 16],
     bench: [0, 12],
     prospect: [0, 48],
   } as Record<Role, [number, number]>,
-  prospectMinutesFrom: 20,
+  /** European clubs play FIBA's 40-minute games (their Big League home games too). */
+  fibaShare: 40 / 48,  prospectMinutesFrom: 20,
   prospectMinutes: 5,
 
   // ---- Morale (0–100, five steps) ----------------------------------------------------------

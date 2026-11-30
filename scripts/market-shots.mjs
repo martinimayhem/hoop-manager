@@ -51,9 +51,9 @@ try {
   await page.locator('.cr-side').waitFor({ timeout: 30000 });
   await shot('home-offseason');
   // A "wants a new contract" request first, if one came at the rollover: refuse it.
-  if (await page.locator('.cr-inbox li.decision').count()) {
+  if (await page.locator('.ds-msgrow.decision').count()) {
     await shot('decision');
-    await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: 'Refuse' }).click();
+    await page.locator('.ds-msgrow.decision').first().locator('.ds-msg-ic').click(); await page.locator('.ds-reader').getByRole('button', { name: 'Refuse' }).click();
     log('refused a "wants a new contract" request');
   }
   await page.locator('.cr-continue-top').click();

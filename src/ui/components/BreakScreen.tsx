@@ -1,3 +1,4 @@
+import { boxName } from './BoxScoreTable';
 // A timeout or a quarter break on one screen: the score by quarter, each side's key player, the two
 // teams side by side, every player's line, and the tactics with the assistant's advice. Changes to
 // the five on court and the plan are made here and go in when play resumes.
@@ -368,7 +369,7 @@ function Roster({ m, side, plan, onChange, slot }: { m: LiveMatch; side: Side; p
           <span className="player-cell">
             <Portrait player={p} side={side} size={24} />
             <ShirtNumber player={p} side={side} />
-            <span className="brk-name">{p.name}</span>
+            <span className="brk-name" title={p.name}>{boxName(p.name)}</span>
             {onChange && (
               <button
                 className="brk-info"

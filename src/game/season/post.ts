@@ -588,7 +588,8 @@ function drawRound(ctx: Ctx, cup: Cup, ri: number, clubs: string[]) {
       });
     }
   }
-  ctx.inbox.push({ day: ctx.day, kind: 'draw', text: `${cup.name} draw, ${(ROUND_NAME[round.key] ?? round.key).toLowerCase()}: ${pool.length / 2} ties on ${shortDate(ctx.w.season, round.day)}.` });
+  // News of a cup's draw only for a club in that cup (a Dutch club hears of the Dutch cup, not the America Cup).
+  if (human && cup.clubs.includes(human)) ctx.inbox.push({ day: ctx.day, kind: 'draw', text: `${cup.name} draw, ${(ROUND_NAME[round.key] ?? round.key).toLowerCase()}: ${pool.length / 2} ties on ${shortDate(ctx.w.season, round.day)}.` });
 }
 
 function cups(ctx: Ctx) {

@@ -1,3 +1,4 @@
+import { boxName } from './BoxScoreTable';
 // Pre-match report on the opponent: fuzzy ratings and a guess at their game plan.
 
 import { composite } from '../../engine/ratings';
@@ -62,8 +63,8 @@ export function ScoutingReport({ opponent, us, side, scout, section = 'all' }: {
                   <span className="player-cell">
                     <Portrait player={p} side={side} size={24} />
                     <ShirtNumber player={p} side={side} />
-                    <span className="brk-name" title={p.archetype}>
-                      {p.name}
+                    <span className="brk-name" title={`${p.name} · ${p.archetype}`}>
+                      {boxName(p.name)}
                     </span>
                   </span>
                 </td>

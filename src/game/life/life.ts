@@ -73,17 +73,32 @@ export function lifeOf(wp: WorldPlayer): Life {
 
 const roleCache = new WeakMap<WorldClub, Map<string, Role>>();
 
-/** Every first-team player's role by his rank in the squad by overall (agreed roles aside). */
+/**
+ * Every first-team player's role (agreed roles aside), as clubs play them (owner, 29 Nov 2026): the
+ * starters are the best player at each position (as every club's plan picks its five), the best of
+ * them is the star player if he is 4★+; then by overall the sixth man, the rotation and the bench.
+ * Under 21 with high potential outside the top six: a prospect.
+ */
 export function rankRoles(w: World, club: WorldClub): Map<string, Role> {
   let m = roleCache.get(club);
   if (m) return m;
   m = new Map();
   const scale = starScale(w, club.id);
   const sorted = club.roster.map((id) => w.players[id]).sort((a, b) => ovr(b) - ovr(a) || (a.p.id < b.p.id ? -1 : 1));
-  sorted.forEach((wp, i) => {
-    const o = ovr(wp);
-    let r: Role = i === 0 && toStars(o, scale) >= LIFE.starStars ? 'star' : i < LIFE.starters ? 'starter' : i < LIFE.sixthMan ? 'sixth' : i < LIFE.rotationTo ? 'rotation' : 'bench';
-    if (i >= LIFE.sixthMan && ageAt(w, wp) < LIFE.prospectUnder && wp.p.attrs.potential - o >= LIFE.prospectGap) r = 'prospect';
+  const left = [...sorted];
+  const five: WorldPlayer[] = [];
+  for (const pos of ['PG', 'SG', 'SF', 'PF', 'C'] as const) {
+    const p = left.find((x) => x.p.position === pos) ?? left[0];
+    if (!p) break;
+    five.push(p);
+    left.splice(left.indexOf(p), 1);
+  }
+  const best = [...five].sort((a, b) => ovr(b) - ovr(a) || (a.p.id < b.p.id ? -1 : 1))[0];
+  for (const wp of five) m.set(wp.p.id, wp === best && toStars(ovr(wp), scale) >= LIFE.starStars ? 'star' : 'starter');
+  left.forEach((wp, k) => {
+    const i = LIFE.starters + k;
+    let r: Role = i < LIFE.sixthMan ? 'sixth' : i < LIFE.rotationTo ? 'rotation' : 'bench';
+    if (ageAt(w, wp) < LIFE.prospectUnder && wp.p.attrs.potential - ovr(wp) >= LIFE.prospectGap) r = 'prospect';
     m!.set(wp.p.id, r);
   });
   roleCache.set(club, m);
@@ -99,8 +114,13 @@ export function roleOf(w: World, wp: WorldPlayer): Role {
 
 /** The minutes a game his role expects: [from, to]. */
 export function bandOf(w: World, wp: WorldPlayer, role: Role): [number, number] {
-  if (role === 'prospect') return [ageAt(w, wp) >= LIFE.prospectMinutesFrom ? LIFE.prospectMinutes : 0, 48];
-  return LIFE.bands[role];
+  // Scaled to the length of his club's games: 48 minutes in America, 40 (FIBA) in Europe.
+  const club = wp.club ? clubById(w, wp.club) : undefined;
+  const k = club?.region === 'europe' ? LIFE.fibaShare : 1;
+  const full = Math.round(48 * k);
+  if (role === 'prospect') return [ageAt(w, wp) >= LIFE.prospectMinutesFrom ? Math.round(LIFE.prospectMinutes * k) : 0, full];
+  const [lo, hi] = LIFE.bands[role];
+  return [Math.round(lo * k), hi >= 48 ? full : Math.round(hi * k)];
 }
 
 /** "as a starter", "in the rotation", "off the bench". */
@@ -251,7 +271,7 @@ export function moraleView(w: World, wp: WorldPlayer, ctx: LifeContext = new Lif
     const [lo, hi] = band;
     const shown = m.toFixed(1);
     if (m < lo) reasons.push({ key: 'minutes', value: -Math.min(t.minutesMax, (lo - m) * t.perMinuteShort), text: `Wants more minutes: ${shown} a game, ${roleAs(role)} he expects ${lo}+` });
-    else if (m > hi && hi < 48) reasons.push({ key: 'minutes', value: Math.min(t.minutesMax, t.inBand + (m - hi) * t.perMinuteOver), text: `Enjoying more minutes than he expected (${shown} a game)` });
+    else if (m > hi && role !== 'star' && role !== 'prospect') reasons.push({ key: 'minutes', value: Math.min(t.minutesMax, t.inBand + (m - hi) * t.perMinuteOver), text: `Enjoying more minutes than he expected (${shown} a game)` });
     else reasons.push({ key: 'minutes', value: t.inBand, text: `Happy with his minutes ${roleAs(role)} (${shown} a game)` });
   }
 

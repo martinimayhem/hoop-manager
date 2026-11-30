@@ -57,10 +57,10 @@ try {
 
   // ---- Refuse a "wants a new contract" request ----
   log('\n## A "wants a new contract" request');
-  const req = page.locator('.cr-inbox li.decision').first();
+  const req = page.locator('.ds-msgrow.decision').first();
   let refusedName = null;
   if (await req.count()) {
-    log(`  inbox: ${await text('.cr-inbox li.decision')}`);
+    log(`  inbox: ${await text('.ds-msgrow.decision')}`);
     log(`  top bar Continue: "${await text('.cr-continue-top')}"`);
     await shot('request');
     refusedName = (await req.locator('.cr-link').first().textContent())?.trim() ?? null;
@@ -185,10 +185,10 @@ try {
   // ---- Mid-season: release a player and see the cost next season ----
   log('\n## Mid-season: release');
   for (let i = 0; i < 400 && !(await page.evaluate(() => /Feb|Mar/.test(document.querySelector('.cr-top-date')?.textContent ?? ''))); i++) {
-    if (await page.locator('.cr-inbox li.decision').count()) {
-      log(`  request mid-season: ${await text('.cr-inbox li.decision')}`);
+    if (await page.locator('.ds-msgrow.decision').count()) {
+      log(`  request mid-season: ${await text('.ds-msgrow.decision')}`);
       await shot('request-midseason');
-      await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: 'Refuse' }).click();
+      await page.locator('.ds-msgrow.decision').first().locator('.ds-msg-ic').click(); await page.locator('.ds-reader').getByRole('button', { name: 'Refuse' }).click();
       continue;
     }
     if (await page.locator('.prep-screen').count()) {

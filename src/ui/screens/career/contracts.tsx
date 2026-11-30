@@ -1,3 +1,4 @@
+import { boxName } from '../../components/BoxScoreTable';
 // The contract screen and the free agents (WORLD_SPEC §7.0–§7.1, GAME_FLOW §6.4 "Player lists outside
 // your club"), laid out as Football Manager 2024's Contract Negotiation and Player Search: a strip
 // with what limits you, a view menu (Overview, Stats, Attributes), a sortable, paged table, and a side
@@ -439,10 +440,10 @@ function Compare({ w, a, b, demand }: { w: World; a: WorldPlayer; b: WorldPlayer
       <tr>
         <th className="left" />
         <th>
-          <PlayerLink id={a.p.id} />
+          <PlayerLink id={a.p.id}>{boxName(a.p.name)}</PlayerLink>
         </th>
         <th>
-          <PlayerLink id={b.p.id} />
+          <PlayerLink id={b.p.id}>{boxName(b.p.name)}</PlayerLink>
         </th>
       </tr>
     </thead>

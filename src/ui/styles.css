@@ -4800,3 +4800,125 @@ button.primary.big,
     display: none;
   }
 }
+
+/* =====================================================================================
+   Nothing ends in "…" (owner, 29 Nov 2026): a name or line that doesn't fit is a clipping
+   failure, so it wraps onto a second line instead; numbers keep to one line and may use their
+   cell's padding. Checked by both sweeps.
+   ===================================================================================== */
+.cr .cr-link,
+.cr .cr-table.cr-mini td.left,
+.cr .cr-table.cr-mini .cr-name,
+.cr-ellipsis,
+.cr-club-main small,
+.cr .cr-slots small,
+.cr-club-bar .cr-club-title,
+.cr .cr-box .brk-table td:first-child .brk-name,
+.mk-club .mk-who-text .cr-link,
+.mk-club .mk-who-text .cr-sub,
+.cr .mk-compare th,
+.cr .mk-compare td,
+.brk-name,
+.dr-who,
+.pbp-older > div,
+.pl.compact .pl-name,
+.pl .pl-n,
+.lt-name,
+.ov-star-team,
+.tb-crumb button,
+.tb .hub-where,
+.sort-pop-label,
+.cp-club small,
+.tb-right > span,
+.pac-line > span:first-child,
+.brk-table .player-cell .brk-name,
+.res-team-name {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+table.eq th,
+table.eq td,
+.cr .cr-table td,
+.cr .cr-table th {
+  text-overflow: clip;
+  overflow: visible;
+}
+
+/* The path keeps each part on one line: when it doesn't fit, parts use their short forms (TopBar). */
+.tb-crumb button {
+  white-space: nowrap;
+}
+
+/* The top bar's club box keeps to one line each and never shrinks; the path gives way (TopBar's short forms). */
+.cr .cr-top-club {
+  flex: none;
+}
+.cr .cr-top-club > div {
+  overflow: visible;
+}
+.cr .cr-top-name,
+.cr .cr-top-comps {
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+@media (max-width: 1500px) {
+  .cr-sim-end-label {
+    display: none;
+  }
+}
+.ds-rank > div {
+  height: auto;
+  min-height: 34px;
+}
+td.rt.wide,
+.cr .mk-table td.mk-who {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+
+
+
+
+
+
+/* A player cell (box scores, scouting, plans): the short name ("H. Gül") wraps onto a second line
+   when the column is narrow; portrait and number stay beside it. */
+.player-cell > b,
+.player-cell > span,
+.player-cell .cr-link,
+.player-cell .brk-name {
+  white-space: normal;
+  overflow-wrap: normal;
+  min-width: 0;
+}
+/* Narrow screens: columns sized to their content (FG "10-16" wider than T), names wrapping. */
+@media (max-width: 1100px) {
+  table.eq {
+    table-layout: auto;
+  }
+  table.eq .wide,
+  .box-team table.eq .wide {
+    width: auto;
+  }
+  table.eq td:not(.left):not(.wide),
+  table.eq .player-cell > b,
+  table.eq .player-cell > span,
+  table.eq .player-cell .cr-link {
+    white-space: nowrap;
+  }
+}
+/* A team's name breaks between words only. */
+.res-team-name {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+/* The match's player list: short names on one line (its rows are fixed). */
+.pl .pl-n,
+.pl.compact .pl-name {
+  white-space: nowrap;
+}
+

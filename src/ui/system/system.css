@@ -153,10 +153,9 @@
   color: var(--ds-blue);
 }
 .ds-ellipsis {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Nothing ends in "…" (owner, 29 Nov 2026): what doesn't fit wraps. */
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Panel */
@@ -195,10 +194,9 @@
 .ds-panel-h .ds-aside {
   margin-left: auto;
   color: var(--ds-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   min-width: 0;
+  text-align: right;
+  line-height: 1.15;
 }
 .ds-panel-b {
   padding: var(--ds-s2) var(--ds-s3);
@@ -928,3 +926,372 @@
     grid-column: 1 / -1;
   }
 }
+
+/* ---- Home (reference sheet "Home"): inbox with a reading pane, next game, mini table, tiles ---- */
+.ds-grid.home {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+}
+@media (max-width: 900px) {
+  .ds-grid.home {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}
+.ds-inbox {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(190px, 0.82fr) minmax(0, 1.18fr);
+}
+.ds-msglist {
+  border-right: 1px solid var(--ds-line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.ds-msgs {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.ds-screen .ds-msgrow {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--ds-line);
+  background: none;
+  text-align: left;
+  position: relative;
+  cursor: pointer;
+}
+.ds-screen .ds-msgrow:hover:not(:disabled) {
+  background: var(--ds-panel-2);
+  border-color: var(--ds-line);
+}
+.ds-screen .ds-msgrow[aria-current='true'] {
+  background: var(--ds-panel-3);
+  box-shadow: inset 3px 0 0 var(--ds-accent);
+}
+.ds-msgrow.unread::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--ds-accent);
+}
+.ds-msg-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ds-panel-2);
+  border: 1px solid var(--ds-line);
+  display: grid;
+  place-items: center;
+  color: var(--ds-text-2);
+  flex: none;
+}
+.ds-msg-ic.big {
+  width: 44px;
+  height: 44px;
+}
+.ds-msg-t {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.ds-msg-from {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ds-muted);
+}
+.ds-msg-subj {
+  color: var(--ds-text-2);
+  overflow-wrap: anywhere;
+}
+.ds-msgrow.unread .ds-msg-subj {
+  color: var(--ds-text);
+  font-weight: 600;
+}
+.ds-msglist .ds-pager {
+  justify-content: center;
+  border-top: 1px solid var(--ds-line);
+  flex: none;
+  height: 50px;
+}
+.ds-reader {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.ds-reader > * {
+  flex-shrink: 0;
+}
+.ds-reader-h {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.ds-reader-h h3 {
+  margin: 0 0 2px;
+  font-family: var(--ds-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+.ds-reader p {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--ds-text-2);
+}
+.ds-reader-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+.ds-tag {
+  margin-left: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+}
+.ds-vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.ds-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ds-team.right {
+  justify-content: flex-end;
+  text-align: right;
+}
+.ds-team-t {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.15;
+}
+.ds-team.right .ds-results {
+  justify-content: flex-end;
+}
+.ds-team-t b {
+  font-family: var(--ds-display);
+  font-size: 19px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ds-vs-mid {
+  font-family: var(--ds-display);
+  font-size: 26px;
+  color: var(--ds-muted);
+  font-weight: 600;
+}
+.ds-results {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.ds-r {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+.ds-r.w {
+  background: rgba(60, 207, 122, 0.18);
+  color: var(--ds-good);
+}
+.ds-r.l {
+  background: rgba(255, 107, 107, 0.18);
+  color: var(--ds-bad);
+}
+.ds-next-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ds-line);
+}
+.ds-tbl tr.me td {
+  background: rgba(255, 122, 26, 0.12);
+  color: var(--ds-text);
+  font-weight: 700;
+}
+.ds-tbl tr.me td:first-child {
+  box-shadow: inset 3px 0 0 var(--ds-accent);
+  padding-left: 6px;
+}
+.ds-tbl tr.cut td {
+  border-bottom: 2px solid var(--ds-good);
+}
+.ds-tbl tr.cut2 td {
+  border-bottom: 2px solid var(--ds-warn);
+}
+.ds-club {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ds-key {
+  display: flex;
+  gap: 16px;
+  color: var(--ds-muted);
+}
+.ds-key i {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.ds-tiles.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ds-screen button.ds-tile {
+  cursor: pointer;
+  color: inherit;
+}
+.ds-screen button.ds-tile:hover:not(:disabled) {
+  border-color: var(--ds-text-2);
+}
+.ds-tile .v {
+  white-space: normal;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.ds-tabs-h {
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 0 8px 0 0;
+  border-bottom: 1px solid var(--ds-line);
+  background: var(--ds-panel-2);
+}
+.ds-tabs-h .ds-tabs {
+  border-bottom: 0;
+}
+
+.ds-panel-b.ds-inbox-b {
+  padding: 0;
+}
+/* The old screens' button reset must not undo a tile; links inside system screens read as on the sheet. */
+.ds-screen button.ds-tile {
+  background: var(--ds-panel);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius);
+  padding: 6px 12px;
+  min-height: 62px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+}
+.ds-screen .cr-link {
+  color: var(--ds-text);
+  font-weight: 600;
+  vertical-align: baseline;
+  padding: 0;
+  min-height: 0;
+  height: auto;
+}
+.ds-screen .cr-link:hover {
+  color: var(--ds-blue);
+  text-decoration: underline;
+}
+@media (max-width: 900px) {
+  .ds-grid.home {
+    grid-template-rows: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+}
+
+.ds-tbl td {
+  color: var(--ds-text);
+}
+.ds-tbl td.ds-muted {
+  color: var(--ds-muted);
+}
+
+.ds-tbl td.ds-good {
+  color: var(--ds-good);
+}
+.ds-tbl td.ds-bad {
+  color: var(--ds-bad);
+}
+.ds-tbl td.ds-warn {
+  color: var(--ds-warn);
+}
+
+
+.ds-msg-from {
+  flex-wrap: wrap;
+}
+
+
+/* Respond (Continue with a decision waiting): the waiting message flashes. */
+@keyframes ds-ask-a {
+  from { box-shadow: inset 0 0 0 2px var(--ds-accent); }
+  to { box-shadow: none; }
+}
+@keyframes ds-ask-b {
+  from { box-shadow: inset 0 0 0 2px var(--ds-accent); }
+  to { box-shadow: none; }
+}
+.ds-msgrow.decision.ask {
+  animation: ds-ask-a 1.2s ease-out;
+}
+.ds-msgrow.decision.ask-again {
+  animation: ds-ask-b 1.2s ease-out;
+}
+.ds-screen div.ds-msgrow[role='button'] {
+  cursor: pointer;
+}
+.ds-screen div.ds-msgrow[role='button']:hover {
+  background: var(--ds-panel-2);
+}
+
+
+/* Names in a message row are inline (the row is the touch target). */
+.ds-screen .ds-msgrow .cr-link {
+  display: inline;
+  min-height: 0;
+  min-width: 0;
+  line-height: inherit;
+}
+

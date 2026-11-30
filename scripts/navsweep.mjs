@@ -387,6 +387,19 @@ async function run(w, h, part) {
       });
       for (const p of plain) fail(size, `${name}: a name that is not a link: ${p}`);
     }
+    // Nothing cut off with "…" (owner, 29 Nov 2026): a name or line that doesn't fit is a clipping failure.
+    checks++;
+    const cutOff = await page.evaluate(() =>
+      [...document.querySelectorAll('body *')]
+        .filter((e) => {
+          if (e.closest('[aria-hidden="true"], .court-box, svg') || e.getClientRects().length === 0) return false;
+          const s = getComputedStyle(e);
+          return s.textOverflow === 'ellipsis' && s.overflowX !== 'visible' && !!e.textContent?.trim() && e.scrollWidth > e.clientWidth + 1;
+        })
+        .map((e) => `"${e.textContent.trim().slice(0, 40)}"`)
+        .slice(0, 5),
+    );
+    for (const c of cutOff) fail(size, `${name}: text cut off with "…": ${c}`);
     if (stop) {
       // Rule 10: on a Continue-stop screen the top bar's Continue is the next step; none on the page.
       checks++;
@@ -404,8 +417,9 @@ async function run(w, h, part) {
   };
   /** Answers every open decision (refuse) on Home, so Continue moves on. */
   const answerAll = async () => {
-    for (let i = 0; i < 10 && (await page.locator('.cr-inbox li.decision').count()); i++) {
-      const d = page.locator('.cr-inbox li.decision').first();
+    for (let i = 0; i < 10 && (await page.locator('.ds-msgrow.decision').count()); i++) {
+      await page.locator('.ds-msgrow.decision').first().locator('.ds-msg-ic').click();
+      const d = page.locator('.ds-reader');
       if (await d.getByRole('button', { name: 'Refuse' }).count()) await d.getByRole('button', { name: 'Refuse' }).click();
       else {
         // A player who asked to talk (slice L1): the first answer, then back Home.
@@ -673,7 +687,7 @@ async function run(w, h, part) {
   checks++;
   if (!(await page.locator('.cr-continue-top').count())) fail(size, 'no Continue in the new season');
   checks++;
-  if (!(await page.locator('.cr-sim-end').count()) && !(await page.locator('.cr-inbox li.decision').count())) fail(size, 'no Simulate ahead in the new season');
+  if (!(await page.locator('.cr-sim-end').count()) && !(await page.locator('.ds-msgrow.decision').count())) fail(size, 'no Simulate ahead in the new season');
 
   // The main menu button saves the career and says so.
   await page.locator('.tb-menu').click();

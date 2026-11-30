@@ -1,3 +1,4 @@
+import { boxName } from '../../components/BoxScoreTable';
 // The career's postseason screens (slice brief W2b §8): brackets, cups, History, your situation on Home,
 // what Continue stopped for (the postseason, a draw, knocked out, your season over), Key moments, and
 // the season review with "Start the next season". Within the screen rules: nothing scrolls, 14 px.
@@ -686,7 +687,7 @@ export function SeasonReview({ w, crumbs, onLeave, onNext }: { w: World; crumbs:
                   {best.map(({ id, x }) => (
                     <tr key={id}>
                       <td className="left">
-                        <PlayerLink id={id} />
+                        <PlayerLink id={id}>{boxName(w.players[id].p.name)}</PlayerLink>
                       </td>
                       <td className="left muted">{w.players[id].p.position}</td>
                       <td>{w.season - w.players[id].born}</td>
@@ -720,7 +721,7 @@ export function SeasonReview({ w, crumbs, onLeave, onNext }: { w: World; crumbs:
                   {leaders.map(({ id, x }) => (
                     <tr key={id} className={w.players[id].club === me.id ? 'me' : ''}>
                       <td className="left">
-                        <PlayerLink id={id} />
+                        <PlayerLink id={id}>{boxName(w.players[id].p.name)}</PlayerLink>
                       </td>
                       <td className="left muted">{w.players[id].p.position}</td>
                       <td>{w.season - w.players[id].born}</td>

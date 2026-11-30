@@ -73,10 +73,10 @@ try {
   await shot('squad');
   // Part 3: a player asks to talk (Home), the chat he started, then one you start, then a team meeting.
   await page.goto(`${base}#/career/0/home`);
-  await page.locator('.cr-inbox').waitFor();
+  await page.locator('.ds-inbox').waitFor();
   await shot('home-chat-decision');
-  if (await page.locator('.cr-inbox li.decision').count()) {
-    await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: /Talk to him/ }).click();
+  if (await page.locator('.ds-msgrow.decision').count()) {
+    await page.locator('.ds-msgrow.decision').first().locator('.ds-msg-ic').click(); await page.locator('.ds-reader').getByRole('button', { name: /Talk to him/ }).click();
     await page.locator('.ds-opt').first().waitFor();
     await shot('chat-his');
     await page.locator('.ds-opt').first().click();

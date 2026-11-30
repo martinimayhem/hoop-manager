@@ -2,7 +2,7 @@
 // for everyone else, as in the rest of the game), the payroll bar (GAME_FLOW §4.4) and small helpers.
 
 import { Angry, Frown, Laugh, Meh, Smile, Star, StarHalf, type LucideIcon } from 'lucide-react';
-import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { NextIcon, PrevIcon } from '../../icons';
 import { HEAD_VIEWBOX, portraitUrl, type Kit } from '../../looks';
 import { composite } from '../../../engine/ratings';
@@ -381,13 +381,19 @@ const MIN_ROWS = 3;
 export function useFitRows(total: number, rowSelector: string, resetKey: unknown = null, box?: RefObject<HTMLElement | null>, min = MIN_ROWS) {
   const [size, setSize] = useState(total);
   const [page, setPage] = useState(0);
+  // The smallest size that overflowed since the last fresh start: never grown back to (no ping-pong).
+  const ceiling = useRef(Infinity);
   // A new list, a new window size: try all rows again.
   useEffect(() => {
+    ceiling.current = Infinity;
     setSize(total);
     setPage(0);
   }, [total, resetKey]);
   useEffect(() => {
-    const again = () => setSize(total);
+    const again = () => {
+      ceiling.current = Infinity;
+      setSize(total);
+    };
     window.addEventListener('resize', again);
     // Rows measured before the fonts arrived are the wrong height: fit again from all rows once they have.
     let live = true;
@@ -416,7 +422,10 @@ export function useFitRows(total: number, rowSelector: string, resetKey: unknown
       if (Math.abs(now - h) < 2) return;
       const grew = now > h;
       h = now;
-      if (grew) setSize(total);
+      if (grew) {
+        ceiling.current = Infinity;
+        setSize(total);
+      }
       else recheck((n) => n + 1);
     });
     ro.observe(b);
@@ -426,8 +435,20 @@ export function useFitRows(total: number, rowSelector: string, resetKey: unknown
     const de = document.scrollingElement ?? document.documentElement;
     const b = box?.current;
     const over = b ? b.scrollHeight - b.clientHeight : de.scrollHeight - window.innerHeight;
+    // A box with room for another whole row gets it back (no empty space under a short page).
+    // (Only on a full page: the last page of a list is shorter, and its spare room is no reason to grow.)
+    const shown = Math.min(total, (page + 1) * size) - page * size;
+    if (b && over <= 0 && size < total && shown >= size) {
+      const rowH = document.querySelector(rowSelector)?.getBoundingClientRect().height || 40;
+      const bottom = Math.max(...[...b.children].map((c) => c.getBoundingClientRect().bottom));
+      const spare = b.getBoundingClientRect().bottom - parseFloat(getComputedStyle(b).paddingBottom || '0') - bottom;
+      const to = Math.min(total, size + Math.floor(spare / rowH), ceiling.current - 1);
+      if (spare >= rowH + 2 && to > size) setSize(to);
+      return;
+    }
     if (over <= 0 || size <= min) return;
     const row = document.querySelector(rowSelector)?.getBoundingClientRect().height || 40;
+    ceiling.current = Math.min(ceiling.current, size);
     setSize((s) => Math.max(min, Math.min(s, total) - Math.max(1, Math.ceil(over / row))));
   });
   const pages = Math.max(1, Math.ceil(total / size));

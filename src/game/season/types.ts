@@ -82,6 +82,8 @@ export interface InboxItem {
   decision?: { kind: 'newContract'; player: string; done?: 'talk' | 'refuse' } | { kind: 'chat'; player: string; topic: 'minutes' | 'promise' | 'leave'; done?: 'talk' };
   /** The game it is about. */
   game?: number;
+  /** Opened in the inbox's reading pane (slice L1: Home as on the reference sheet). */
+  read?: true;
 }
 
 export type SeasonPhase = 'before' | 'regular' | 'review';
@@ -122,6 +124,8 @@ export interface SeasonPlay {
   recent?: Record<string, number[][]>;
   /** Chats players started this season, by club (slice L1: the season lab line). */
   chats?: Record<string, number>;
+  /** Players waiting their turn to talk, by club, most unhappy first (one a week per club: owner, 29 Nov 2026). */
+  chatQueue?: Record<string, { id: string; topic: 'minutes' | 'promise' | 'leave' }[]>;
   /** Your team meetings this season (slice L1): the day of the last, and the tones so far. */
   meeting?: { day: number; tones: ('positive' | 'encourage' | 'challenge')[] };
 }

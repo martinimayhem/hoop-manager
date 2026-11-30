@@ -161,13 +161,25 @@ function scrollers() {
       if (!cutX && !cutY) continue;
       const ellipsis = cs.textOverflow === 'ellipsis' || ecs.textOverflow === 'ellipsis';
       const clamp = cs.webkitLineClamp && cs.webkitLineClamp !== 'none';
-      if (cutX && !cutY && ellipsis) break;
+      // Text cut off with "…" is a clipping failure too (owner, 29 Nov 2026).
+      if (cutX && !cutY && ellipsis) {
+        cut.set(`cut off with "…": ${name(el)} in ${name(a)}`, text);
+        break;
+      }
       if (cutY && clamp) break;
       cut.set(`${cutY ? 'cut off top/bottom' : 'cut off at the side'}: ${name(el)} in ${name(a)}`, text);
       break;
     }
   }
   for (const [k, v] of cut) out.push(`${k} "${v}"`);
+  // Any box that ends its text in "…" because it doesn't fit, whatever the walk above saw (owner,
+  // 29 Nov 2026: a name cut to "Nijmegen …" is a clipping failure).
+  for (const e of document.querySelectorAll('body *')) {
+    if (e.closest('[aria-hidden="true"], .court-box, svg')) continue;
+    const s = getComputedStyle(e);
+    if (s.textOverflow !== 'ellipsis' || s.overflowX === 'visible' || !e.textContent?.trim() || e.getClientRects().length === 0) continue;
+    if (e.scrollWidth > e.clientWidth + 1) out.push(`cut off with "…": ${name(e)} "${e.textContent.trim().slice(0, 40)}"`);
+  }
   // Nothing cut off: every control whole inside the window and inside any box that hides its overflow
   // (a button half hidden by its card is as broken as clipped text). Name links that end in "…" on
   // purpose are allowed to be cut at the side by their own ellipsis.
@@ -186,7 +198,10 @@ function scrollers() {
       const tol = 2;
       const x = cs.overflowX !== 'visible' && (r.left < q.left - tol || r.right > q.right + tol);
       const y = cs.overflowY !== 'visible' && (r.top < q.top - tol || r.bottom > q.bottom + tol);
-      if (x && !y && getComputedStyle(b).textOverflow === 'ellipsis') break;
+      if (x && !y && getComputedStyle(b).textOverflow === 'ellipsis') {
+        out.push(`control cut off with "…": ${name(b)} "${label}" in ${name(a)}`);
+        break;
+      }
       if (x || y) {
         out.push(`control cut off: ${name(b)} "${label}" in ${name(a)}`);
         break;
@@ -206,7 +221,8 @@ const button = (page, re) => page.getByRole('button', { name: re }).first();
 
 /** Answers the first open decision on Home: a contract request is refused; a player who asked to talk gets the first answer (slice L1). */
 async function answerOne(page) {
-  const d = page.locator('.cr-inbox li.decision').first();
+  await page.locator('.ds-msgrow.decision').first().locator('.ds-msg-ic').click();
+  const d = page.locator('.ds-reader');
   if (await d.getByRole('button', { name: 'Refuse' }).count()) return d.getByRole('button', { name: 'Refuse' }).click();
   await d.getByRole('button', { name: /Talk to him/ }).click();
   await page.locator('.ds-opt').first().click();
@@ -216,7 +232,7 @@ async function answerOne(page) {
 
 /** Continue, after answering any decision that blocks it: "Respond" takes you Home first. */
 async function onward(page) {
-  for (let i = 0; i < 10 && (await page.locator('.cr-inbox li.decision').count()); i++) {
+  for (let i = 0; i < 10 && (await page.locator('.ds-msgrow.decision').count()); i++) {
     await answerOne(page);
     await page.waitForTimeout(150);
   }
@@ -275,10 +291,10 @@ const journeys = {
     await check('life: squad (morale faces)');
     // Part 3: a player who asked to talk (Home), his chat before and after, one you start, a team meeting.
     await page.goto(`${base}#/career/0/home`);
-    await page.locator('.cr-inbox').waitFor();
+    await page.locator('.ds-inbox').waitFor();
     await check('life: home (a player asks to talk)');
-    if (await page.locator('.cr-inbox li.decision').count()) {
-      await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: /Talk to him/ }).click();
+    if (await page.locator('.ds-msgrow.decision').count()) {
+      await page.locator('.ds-msgrow.decision').first().locator('.ds-msg-ic').click(); await page.locator('.ds-reader').getByRole('button', { name: /Talk to him/ }).click();
       await page.locator('.ds-opt').first().waitFor();
       await check('life: chat he started');
       await page.locator('.ds-opt').last().click();
@@ -629,12 +645,12 @@ const journeys = {
     await page.locator('.mk').waitFor();
     await check('offseason: contracts');
     for (let i = 0; i < 8 && !(await page.locator('.cr-nav.on', { hasText: 'Home' }).count()); i++) {
-      if (await page.locator('.cr-inbox li.decision').count()) await answerOne(page);
+      if (await page.locator('.ds-msgrow.decision').count()) await answerOne(page);
       await page.locator('.cr-continue-top').click();
       await page.waitForTimeout(300);
       if (await page.getByRole('alertdialog').count()) await page.getByRole('alertdialog').getByRole('button', { name: /Continue|Auto-fill/ }).click();
       await idle();
-      if (/home$/.test(await page.evaluate(() => location.hash)) && !(await page.locator('.cr-inbox li.decision').count()) && !(await page.locator('.mk').count()) && (await page.locator('.cr-continue-top').textContent())?.includes('Continue')) break;
+      if (/home$/.test(await page.evaluate(() => location.hash)) && !(await page.locator('.ds-msgrow.decision').count()) && !(await page.locator('.mk').count()) && (await page.locator('.cr-continue-top').textContent())?.includes('Continue')) break;
     }
     await page.locator('.cr-side').waitFor();
     await check('next season: home');
@@ -650,9 +666,9 @@ const journeys = {
     await page.goto(`${base}#/career/0/home`);
     await page.locator('.cr-side').waitFor({ timeout: 30000 });
     await check('market: home (offseason)');
-    if (await page.locator('.cr-inbox li.decision').count()) {
+    if (await page.locator('.ds-msgrow.decision').count()) {
       await check('market: home (a contract request)');
-      await page.locator('.cr-inbox li.decision').first().getByRole('button', { name: 'Refuse' }).click();
+      await page.locator('.ds-msgrow.decision').first().locator('.ds-msg-ic').click(); await page.locator('.ds-reader').getByRole('button', { name: 'Refuse' }).click();
     }
     await page.locator('.cr-continue-top').click();
     await page.locator('.mk').waitFor();

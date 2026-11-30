@@ -55,7 +55,7 @@ export function TeamTable({ t, colour, side, head = true, nameOf }: { t: TeamBox
                 <span className="player-cell">
                   <Portrait player={player} side={side} size={24} />
                   <ShirtNumber player={player} side={side} />
-                  {starter ? <b>{nameOf ? nameOf(player) : player.name}</b> : nameOf ? nameOf(player) : player.name}&nbsp;<span className="muted small">{player.position}</span>
+                  {starter ? <b title={player.name}>{nameOf ? nameOf(player) : boxName(player.name)}</b> : nameOf ? nameOf(player) : <span title={player.name}>{boxName(player.name)}</span>}&nbsp;<span className="muted small">{player.position}</span>
                 </span>
               </td>
               {s.seconds === 0 ? (
@@ -133,3 +133,9 @@ export function BoxScoreTables({ box }: { box: BoxScore }) {
     </div>
   );
 }
+
+/** A name as box scores print it: the first initial and the surname ("H. Gül"), never cut off with "…". */
+export const boxName = (name: string) => {
+  const parts = name.split(' ');
+  return parts.length > 1 ? `${parts[0][0]}. ${parts.slice(1).join(' ')}` : name;
+};
