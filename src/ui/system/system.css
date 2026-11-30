@@ -1308,3 +1308,170 @@
   line-height: inherit;
 }
 
+
+/* Contract talks (slice L1 part 4, sheets "Promises" and "Terms") */
+.ds-grid.talks {
+  grid-template-columns: 262px minmax(0, 1fr) 284px;
+}
+.ds-grid.talks.narrow {
+  grid-template-columns: 250px minmax(0, 1fr);
+}
+.ds-grid.talks > .ds-stack {
+  min-height: 0;
+}
+.ds-talks-back {
+  display: none;
+}
+.ds-talks-c > .ds-panel-h {
+  height: 52px;
+  align-items: flex-end;
+  padding-left: 0;
+}
+.ds-talks-c > .ds-panel-h h2 {
+  font: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.ds-talks-c > .ds-panel-h .ds-tabs {
+  border-bottom: 0;
+}
+.ds-talks-c > .ds-panel-h .ds-aside {
+  align-self: center;
+}
+.ds-talks-c > .ds-panel-b {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ds-trow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 10px;
+  background: var(--ds-panel-2);
+  border-radius: var(--ds-radius);
+  min-height: 52px;
+}
+.ds-trow-lock {
+  color: var(--ds-muted);
+  display: flex;
+}
+.ds-trow-lock.on {
+  color: var(--ds-warn);
+}
+.ds-trow-t {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ds-trow-t small {
+  font-size: 14px;
+  line-height: 1.3;
+}
+.ds-trow-c {
+  display: flex;
+  justify-content: flex-end;
+}
+.ds-trow-fixed {
+  padding: 0 12px;
+  font-weight: 600;
+}
+.ds-trow-head {
+  margin-top: 4px;
+}
+.ds-pat {
+  display: inline-flex;
+  gap: 4px;
+}
+.ds-pat i {
+  width: 22px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--ds-line);
+}
+.ds-pat i.on {
+  background: var(--ds-warn);
+}
+.ds-pat i.on.warn {
+  background: var(--ds-accent);
+}
+.ds-pat i.on.bad {
+  background: var(--ds-bad);
+}
+.ds-quote {
+  background: var(--ds-panel-2);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius);
+  padding: 8px 12px;
+  line-height: 1.45;
+}
+.ds-note {
+  border: 1px dashed var(--ds-line);
+  border-radius: var(--ds-radius);
+  padding: 8px 12px;
+  color: var(--ds-muted);
+  line-height: 1.45;
+}
+.ds-answer {
+  border: 1px dashed var(--ds-line);
+  border-radius: var(--ds-radius);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.4;
+}
+.ds-answer.good > span:not(.ds-row) {
+  color: var(--ds-good);
+}
+.ds-answer.warn > span:not(.ds-row) {
+  color: var(--ds-warn);
+}
+.ds-answer.bad > span:not(.ds-row) {
+  color: var(--ds-bad);
+}
+.ds-text {
+  color: var(--ds-text);
+}
+.ds-nums {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ds-nums > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ds-nums b {
+  font-size: 17px;
+}
+.ds-chip.ds-int-keen {
+  color: var(--ds-good);
+}
+.ds-chip.ds-int-interested {
+  color: var(--ds-blue);
+}
+.ds-chip.ds-int-reluctant {
+  color: var(--ds-warn);
+}
+.ds-chip.ds-int-wont {
+  color: var(--ds-bad);
+}
+/* Portrait tablet: who he is, his interest and the squad roles across the top; the talks below at full width. */
+@media (max-width: 900px) {
+  .ds-grid.talks.narrow {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ds-grid.talks.narrow > .ds-stack {
+    flex-direction: row;
+  }
+  .ds-grid.talks.narrow > .ds-stack > * {
+    flex: 1 1 0;
+  }
+}

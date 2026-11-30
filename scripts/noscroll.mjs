@@ -84,7 +84,7 @@ function scrollers() {
   // box without a scroll bar lands on top of other text. Each piece of visible text must be the top
   // thing at its middle, unless a pop-up is open over it.
   const covered = new Map();
-  const popup = (el) => el && el.closest('.overlay, [role="dialog"], [role="alertdialog"], [role="tooltip"], .sort-pop-back, .brk, .argue-bar, .mm-flash, .pac');
+  const popup = (el) => el && el.closest('.overlay, [role="dialog"], [role="alertdialog"], [role="tooltip"], [role="listbox"], .sort-pop-back, .brk, .argue-bar, .mm-flash, .pac');
   const walker2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let t = walker2.nextNode(); t; t = walker2.nextNode()) {
     if (!t.textContent.trim()) continue;
@@ -675,14 +675,28 @@ const journeys = {
     await check('market: contracts');
     const rows = page.locator('.mk-table tbody tr');
     await rows.first().click();
-    for (let i = 0; i < 12; i++) {
-      if (/say no/.test((await page.locator('.mk-panel .cr-offer-note').first().textContent()) ?? '')) break;
-      if (await page.getByRole('button', { name: 'Less wage' }).isDisabled()) break;
-      await page.getByRole('button', { name: 'Less wage' }).click();
-    }
-    await check('market: contracts (he will say no)');
+    // Contract talks (slice L1 part 4): promises, terms, a proposal below his ask, his answer, the report.
     await page.locator('.mk-offer-btn').click();
-    await check('market: contracts (his answer)');
+    await page.locator('.ds-trow').first().waitFor();
+    await check('talks: promises');
+    await page.getByRole('button', { name: 'Role in the squad: ' + (await page.locator('.ds-trow .ds-dd-b').first().textContent()).trim() }).click().catch(() => {});
+    if (await page.locator('.ds-dd-menu').count()) await check('talks: promises (role menu open)');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Agree promises' }).click();
+    await page.getByRole('button', { name: /Propose terms/ }).waitFor();
+    await check('talks: terms');
+    for (let i = 0; i < 4; i++) if (await page.getByRole('button', { name: 'Less yearly wage' }).isEnabled()) await page.getByRole('button', { name: 'Less yearly wage' }).click();
+    await check('talks: terms (below his ask)');
+    await page.getByRole('button', { name: /Propose terms/ }).click();
+    await check('talks: his answer');
+    if (await page.getByRole('tab', { name: 'Report' }).count()) {
+      await page.getByRole('tab', { name: 'Report' }).click();
+      await check('talks: report tab');
+    }
+    if (await page.getByRole('button', { name: 'Walk away' }).count()) await page.getByRole('button', { name: 'Walk away' }).click();
+    else await page.getByRole('button', { name: 'Done' }).click();
+    await page.locator('.mk').waitFor();
+    await check('market: contracts (after talks)');
     if ((await rows.count()) > 1) {
       await rows.nth(1).click();
       if (await page.getByRole('button', { name: 'Let him go' }).count()) {
@@ -721,6 +735,14 @@ const journeys = {
       await page.locator('.mk-panel').getByRole('tab', { name: tab }).click();
       await check(`market: free agents (${tab.toLowerCase()})`);
     }
+    // Talks with a free agent, then walk away.
+    if (await page.locator('.mk-offer-btn').isEnabled()) {
+      await page.locator('.mk-offer-btn').click();
+      await page.locator('.ds-trow').first().waitFor();
+      await check('talks: a free agent');
+      await page.getByRole('button', { name: 'Walk away' }).click();
+      await page.locator('.mk').waitFor();
+    }
     await page.locator('.cr-continue-top').click();
     if (await page.getByRole('alertdialog').count()) {
       await check('pop-up: sign n more');
@@ -738,7 +760,7 @@ const journeys = {
     await check('pop-up: release confirm');
     await page.getByRole('button', { name: 'Keep him' }).click();
     await page.getByRole('button', { name: 'Offer new contract' }).click();
-    await page.locator('.mk').waitFor();
+    await page.locator('.ds-talks-c').waitFor();
     await check('market: contract talks at any time');
   },  async career(page, check) {
     await page.goto(base);

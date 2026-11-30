@@ -43,8 +43,19 @@ export interface Contract {
   years: number;
   /** A rookie-scale contract (cap clubs). */
   rookie?: boolean;
-  /** Budget-system contracts: what another club pays to release him (GAME_FLOW §4.2). */
+  /** Budget-system contracts: what another club pays to release him (GAME_FLOW §4.2); the release clause of contract talks. */
   buyout?: number;
+  /** Contract talks (WORLD_SPEC §7.4, slice L1): the yearly raise (0–0.08), applied at each new season. */
+  raise?: number;
+  /** A signing bonus, paid in season `bonusSeason`. */
+  bonus?: number;
+  bonusSeason?: number;
+  /** Paid every season the club reaches the playoffs. */
+  playoff?: number;
+  /** Cap system: an option on the last year (decided before the offseason). */
+  option?: 'team' | 'player';
+  /** A new deal agreed during this season that starts next season. */
+  next?: Contract;
 }
 
 /** 1–20 each (WORLD_SPEC §2). */
@@ -110,7 +121,7 @@ export interface WorldPlayer {
    * a new deal (talks open even if he only just signed), and whether you refused him (−10 on his
    * interest in staying until he gets a new deal).
    */
-  deal?: { signed?: number; asked?: boolean; refused?: boolean };
+  deal?: { signed?: number; asked?: boolean; refused?: boolean; /** He walked out of contract talks: no talks before this day stamp. */ walked?: number };
   /** Seasons gone by (slice W2b): the season, his club, games played then STAT_KEYS (all competitions). */
   career?: { season: number; club: string; t: number[] }[];
 }
@@ -147,6 +158,8 @@ export interface WorldClub {
   parachute?: { gap: number; seasons: number };
   /** Released players' wages, which keep counting against the cap or wage budget until their contract would have ended (WORLD_SPEC §7.0): to = the last season they count. */
   deadMoney?: { player: string; wage: number; to: number }[];
+  /** One-off payments from the wage budget (contract talks): signing and playoff bonuses, by season. */
+  paid?: { season: number; amount: number; player: string; what: 'signing' | 'playoffs' }[];
   /** 1–20: training centre, youth (academy in Europe, college scouting in America), medical centre. */
   facilities: { training: number; youth: number; medical: number };
   /** Player ids: the first team (13). */

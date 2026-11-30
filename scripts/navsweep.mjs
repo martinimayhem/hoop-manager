@@ -745,7 +745,7 @@ async function run(w, h, part) {
     await page.getByRole('button', { name: 'Keep him' }).click();
   }
   await page.getByRole('button', { name: 'Offer new contract' }).click();
-  await page.locator('.mk').waitFor();
+  await page.locator('.ds-talks-c').waitFor();
   await screen('market: contract talks at any time');
 
   // ---- Quick League: hub, game plan, match (Leave asks, pauses), result ----

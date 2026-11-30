@@ -36,6 +36,7 @@ import type {
 import { BL_AMERICA, BL_EUROPE } from "./post";
 import type { InboxItem, SeasonArchive } from "./types";
 import { signedLife } from "../life/sign";
+import type { Negotiation } from "./talks";
 import { LIFE } from "../life/tuning";
 
 // ---------------------------------------------------------------------------
@@ -665,8 +666,19 @@ export function committed(w: World, club: WorldClub, without?: string): number {
   }
   if (club.moneySystem === "budget")
     for (const id of club.dev) s += w.players[id].contract?.wage ?? 0;
-  return s + deadMoney(club, w.season);
+  return s + deadMoney(club, w.season) + paidIn(club, w.season);
 }
+
+/** Signing and playoff bonuses paid in a season (contract talks, slice L1). */
+export function paidIn(club: WorldClub, season: number): number {
+  return (club.paid ?? []).reduce((s, x) => (x.season === season ? s + x.amount : s), 0);
+}
+
+/** His wage next season: a deal that starts then, or this one with its raise. */
+export function nextWage(c: Contract): number {
+  return c.next ? c.next.wage : tidyRaise(c.wage, c.raise);
+}
+const tidyRaise = (wage: number, raise?: number) => (raise ? tidy(wage * (1 + raise)) : wage);
 
 /** Released players' wages still counting in this season (WORLD_SPEC §7.0). */
 export function deadMoney(club: WorldClub, season: number): number {
@@ -738,6 +750,8 @@ export interface Talk {
   years: number;
   answer: Answer;
   reason: string;
+  /** Contract talks under way or ended (WORLD_SPEC §7.4, talks.ts). */
+  n?: Negotiation;
 }
 
 export interface Offseason {
@@ -789,13 +803,20 @@ export function countDown(w: World): World {
   for (const club of w.clubs)
     for (const id of club.roster) {
       const wp = players[id];
-      if (wp.contract)
-        players[id] = {
-          ...wp,
-          contract: { ...wp.contract, years: wp.contract.years - 1 },
-        };
+      const c = wp.contract;
+      if (!c) continue;
+      // A deal agreed for next season takes over; otherwise a year less, with the raise.
+      if (c.next) players[id] = { ...wp, contract: c.next };
+      else {
+        const years = c.years - 1;
+        const next: Contract = { ...c, years, wage: years > 0 ? tidyRaise(c.wage, c.raise) : c.wage };
+        if (years <= 1) delete next.option;
+        players[id] = { ...wp, contract: next };
+      }
     }
-  return { ...w, players };
+  // Bonuses of seasons gone by no longer count.
+  const clubs = w.clubs.map((c) => (c.paid?.length ? { ...c, paid: c.paid.filter((x) => x.season >= w.season) } : c));
+  return { ...w, players, clubs };
 }
 
 function setOff(w: World, o: Offseason | undefined): World {
@@ -810,7 +831,7 @@ export const offseasonOf = (w: World): Offseason | undefined =>
   w.play?.offseason;
 
 /** Sign a player to a club (a re-signing or a free agent): squads, statuses, free agents. A new deal clears any request. */
-function sign(
+export function sign(
   w: World,
   wp: WorldPlayer,
   clubId: string,
@@ -987,6 +1008,7 @@ export function underContract(wp: WorldPlayer, clubId: string): boolean {
 
 /** Why he won't talk now, or null: in the first 12 months after signing, unless he asked. */
 export function talksClosed(w: World, wp: WorldPlayer, clubId: string): string | null {
+  if (wp.deal?.walked !== undefined && dayStamp(w) < wp.deal.walked) return "he walked out of talks";
   if (!underContract(wp, clubId) || wp.deal?.asked) return null;
   const signed = wp.deal?.signed;
   if (signed !== undefined && dayStamp(w) - signed < TUNING.justSignedDays) return "only just signed";
@@ -1398,7 +1420,7 @@ export function roomAfter(
   let next = 0;
   for (const id of club.roster) {
     const c = w.players[id].contract;
-    if (id !== without && c && c.years > 1) next += c.wage;
+    if (id !== without && c && (c.years > 1 || c.next)) next += nextWage(c);
   }
   if (club.moneySystem === "budget")
     for (const id of club.dev) {

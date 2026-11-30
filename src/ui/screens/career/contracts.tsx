@@ -6,16 +6,13 @@ import { boxName } from '../../components/BoxScoreTable';
 // position). Nothing scrolls: the table pages. The top bar's Continue is the screen's next step
 // (GAME_FLOW §6.1b rule 10), so there is no Continue on the page itself.
 
-import { Minus, Plus, UserRound } from 'lucide-react';
+import { UserRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ageAt,
-  answerTo,
-  canPay,
   expiring,
   INTEREST_LABEL,
   Market,
-  minimumDeal,
   offseasonOf,
   prospect,
   roomAfter,
@@ -23,15 +20,13 @@ import {
   SQUAD,
   talksClosed,
   talksOf,
-  TUNING,
-  underContract,
   type Interest,
   type Prospect,
   type Talk,
 } from '../../../game/season/contracts';
 import { comparePartner, DEFAULT_FILTER, filterRows, knowledge, lastLine, seasons, strengths, type MarketFilter, type MarketRow, type PerGame } from '../../../game/season/market';
 import { ATTRIBUTE_GROUPS, type AttrKey, type Range } from '../../../game/scouting';
-import { MAX_CONTRACT, money, tidy } from '../../../game/world/money';
+import { money } from '../../../game/world/money';
 import { clubById, leagueOf } from '../../../game/world/query';
 import type { World, WorldClub, WorldPlayer } from '../../../game/world/types';
 import { NextIcon } from '../../icons';
@@ -50,7 +45,7 @@ export interface DealActions {
   /** Release one of your players (his wages keep counting: WORLD_SPEC §7.0). */
   onRelease: (id: string) => void;
   /** Your answer to a "wants a new contract" message. */
-  onDecision: (index: number, answer: 'talk' | 'refuse') => void;
+  onDecision: (index: number, answer: 'talk' | 'refuse' | 'keep' | 'drop') => void;
   /** Free-agent screen done: the AI clubs sign, then the season can start (the top bar's Continue). */
   onFreeDone: () => void;
 }
@@ -102,17 +97,6 @@ function useView(): [ViewKind, (v: ViewKind) => void] {
   ];
 }
 
-/** Where the deal leaves you, this season and next (cap room or budget room). */
-function RoomLine({ w, me, wp, wage, years }: { w: World; me: WorldClub; wp: WorldPlayer | null; wage: number; years: number }) {
-  const r = roomAfter(w, me, wp, wage, years);
-  const v = (x: number) => (x < 0 ? `−${money(-x)}` : money(x));
-  return (
-    <span className="mk-leaves">
-      <span className="cr-label">Leaves</span> <b className={r.now < 0 ? 'warn' : ''}>{v(r.now)}</b> this season · <b className={r.next < 0 ? 'warn' : ''}>{v(r.next)}</b> next
-    </span>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // The negotiation panel
 
@@ -147,67 +131,29 @@ function SeasonRow({ s, w }: { s: PerGame | null; w: World }) {
   );
 }
 
-function Stepper({ value, onDown, onUp, downOff, upOff, label, unit, extra }: { value: ReactNode; onDown: () => void; onUp: () => void; downOff: boolean; upOff: boolean; label: string; unit: string; extra?: ReactNode }) {
-  return (
-    <div className="mk-field">
-      <span className="mk-field-label">
-        <span className="cr-label">{label}</span>
-        {extra}
-      </span>
-      <div className="cr-stepper">
-        <button className="cr-back icon" disabled={downOff} onClick={onDown} aria-label={`Less ${unit}`} title={`Less ${unit}`}>
-          <Minus size={18} aria-hidden="true" />
-        </button>
-        <b>{value}</b>
-        <button className="cr-back icon" disabled={upOff} onClick={onUp} aria-label={`More ${unit}`} title={`More ${unit}`}>
-          <Plus size={18} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function Panel({ w, wp, me, mode, talk, gone, actions, nav }: { w: World; wp: WorldPlayer; me: WorldClub; mode: 'contracts' | 'free'; talk?: Talk; gone?: boolean; actions: DealActions; nav: Nav }) {
   const m = useMemo(() => new Market(w), [w]);
   const p = prospect(m, wp, me.id);
   const [tab, setTab] = useState<PanelTab>('offer');
-  const [lo, hi] = TUNING.years[me.moneySystem];
-  const floor = minimumDeal(me);
   const own = wp.status === 'club' && wp.club === me.id;
   const now = own && wp.contract?.wage ? wp.contract.wage : 0;
-  const start = Math.max(p.demand, underContract(wp, me.id) ? now : 0);
-  const [wage, setWage] = useState(start);
-  const [years, setYears] = useState(Math.min(hi, Math.max(lo, ageAt(w, wp) <= 26 ? 3 : ageAt(w, wp) <= 30 ? 2 : 1)));
-  const step = Math.max(10_000, tidy(p.demand * 0.05));
   const stars = playerStars(w, wp);
   const signed = own && (wp.contract?.years ?? 0) > 0 && talk?.answer === 'yes';
   const full = !own && me.roster.length >= SQUAD;
   const wont = p.interest.band === 'wont';
-  const closed = own ? talksClosed(w, wp, me.id) : null;
-  const affordable = canPay(w, me, wp, wage);
-  const below = underContract(wp, me.id) && wage < now;
-  const will = answerTo(wage, p.demand);
+  const closed = talksClosed(w, wp, me.id);
   const blocked = wont || full || !!closed;
-  const predict = closed
+  const n = talk?.n;
+  // Where things stand (WORLD_SPEC §7.4: everything is agreed in the talks).
+  const state = closed
     ? { text: `He won't talk: ${closed}.`, tone: 'bad' }
     : wont
-      ? { text: `Won't consider your club: ${p.interest.reason}. No offer is possible.`, tone: 'bad' }
+      ? { text: `Won't consider your club: ${p.interest.reason}. No talks are possible.`, tone: 'bad' }
       : full
         ? { text: `Your squad is full (${SQUAD}).`, tone: 'bad' }
-        : !affordable
-          ? { text: me.moneySystem === 'cap' ? (own ? 'Over the hard ceiling: your club can’t pay this.' : 'No cap room for this: only a minimum contract fits.') : 'Over your wage budget: only a minimum deal fits.', tone: 'bad' }
-          : below
-            ? { text: 'He will say no: won’t take less than he earns now.', tone: 'bad' }
-            : will === 'yes'
-              ? { text: 'He will say yes.', tone: 'good' }
-              : will === 'ask'
-                ? { text: `He will ask for his demand (${money(p.demand)}).`, tone: 'warn' }
-                : { text: `He will say no: ${p.interest.band === 'reluctant' ? p.interest.reason : 'wants more money'}.`, tone: 'bad' };
-  const change = now ? Math.round(((p.demand - now) / now) * 100) : null;
-  const send = (x = wage) => {
-    const t = actions.onOffer(wp.p.id, x, years);
-    if (t?.answer === 'ask') setWage(p.demand);
-  };
+        : n && !n.done
+          ? { text: `Talks under way: ${n.stage === 'terms' ? 'the terms' : 'the promises'}, patience ${n.patience} of ${n.max}.`, tone: 'warn' }
+          : { text: `He asks about ${money(p.demand)} a year. Open talks to agree his role, promises and terms.`, tone: '' };  const change = now ? Math.round(((p.demand - now) / now) * 100) : null;
   const partner = comparePartner(w, wp);
   const lastClub = wp.club ?? [...(wp.career ?? [])].reverse().find((c) => c.club)?.club;
   return (
@@ -290,42 +236,7 @@ function Panel({ w, wp, me, mode, talk, gone, actions, nav }: { w: World; wp: Wo
             </p>
           ) : (
             <>
-              <div className="mk-offer">
-                <Stepper
-                  label="Wage"
-                  extra={
-                    !blocked && wage !== p.demand ? (
-                      <button className="cr-link mk-demand-link" onClick={() => setWage(p.demand)} title={`Set the offer to his demand (${money(p.demand)})`}>
-                        His demand
-                      </button>
-                    ) : null
-                  }
-                  unit="wage"
-                  value={money(wage)}
-                  downOff={blocked || wage <= floor}
-                  upOff={blocked || wage >= MAX_CONTRACT}
-                  onDown={() => setWage(Math.max(floor, wage - step))}
-                  onUp={() => setWage(Math.min(MAX_CONTRACT, wage + step))}
-                />
-                <Stepper
-                  label={`Years · to ${w.season + years}`}
-                  unit="years"
-                  value={years}
-                  downOff={blocked || years <= lo}
-                  upOff={blocked || years >= hi}
-                  onDown={() => setYears(years - 1)}
-                  onUp={() => setYears(years + 1)}
-                />
-              </div>
-              {/* One answer line: his reply to the offer you sent, until you change it; before that, what he will say. */}
-              {talk && talk.wage === wage && talk.years === years ? (
-                <p className={`cr-offer-note ${talk.answer === 'yes' ? 'good' : talk.answer === 'ask' ? 'warn' : 'bad'}`}>
-                  He said {talk.answer === 'yes' ? 'yes' : talk.answer === 'ask' ? `he wants ${money(p.demand)}` : 'no'}: {talk.reason}.
-                </p>
-              ) : (
-                <p className={`cr-offer-note ${predict.tone}`}>{predict.text}</p>
-              )}
-              <RoomLine w={w} me={me} wp={wp} wage={blocked ? 0 : wage} years={years} />
+              <p className={`cr-offer-note ${state.tone}`}>{state.text}</p>
               <div className="cr-offer-actions">
                 {own && mode === 'contracts' && (wp.contract?.years ?? 0) <= 0 &&
                   (gone ? (
@@ -337,15 +248,9 @@ function Panel({ w, wp, me, mode, talk, gone, actions, nav }: { w: World; wp: Wo
                       Let him go
                     </button>
                   ))}
-                {talk?.answer === 'ask' && wage !== p.demand ? (
-                  <button className="primary mk-offer-btn" onClick={() => send(p.demand)}>
-                    Agree to {money(p.demand)} <NextIcon />
-                  </button>
-                ) : (
-                  <button className="primary mk-offer-btn" disabled={blocked || !affordable || gone} onClick={() => send()} title={blocked || !affordable ? predict.text : undefined}>
-                    Offer <NextIcon />
-                  </button>
-                )}
+                <button className="primary mk-offer-btn" disabled={blocked || gone} onClick={() => nav.go({ kind: 'talks', id: wp.p.id })} title={blocked ? state.text : undefined}>
+                  {n && !n.done ? 'Continue talks' : 'Open talks'} <NextIcon />
+                </button>
               </div>
             </>
           )}
@@ -512,7 +417,8 @@ function MarketScreen({ w, nav, actions, mode, focus }: { w: World; nav: Nav; ac
   const [group, setGroup] = useState(ATTRIBUTE_GROUPS[1].key);
   const [filter, setFilter] = useState<MarketFilter>(mode === 'free' ? DEFAULT_FILTER : { ...DEFAULT_FILTER, affordable: false, showWont: true });
   // The contract screen: your expiring players (they stay listed after a deal), or your whole squad for talks at any time.
-  const [contractIds] = useState(() => (off?.step === 'contracts' ? expiring(w, me.id) : me.roster.map((id) => w.players[id])).map((wp) => wp.p.id));
+  // Players signed in talks this window stay listed (talks are their own screen, so the list is made again on return).
+  const [contractIds] = useState(() => (off?.step === 'contracts' ? [...expiring(w, me.id).map((wp) => wp.p.id), ...Object.keys(off.talks).filter((id) => off.talks[id].answer === 'yes' && w.players[id]?.club === me.id && !expiring(w, me.id).some((x) => x.p.id === id))] : me.roster));
   const all: MarketRow[] = useMemo(() => {
     const list = mode === 'free' ? w.freeAgents.map((id) => w.players[id]) : contractIds.map((id) => w.players[id]).filter((wp) => wp.club === me.id || off?.letGo.includes(wp.p.id));
     return list.map((wp) => ({ wp, p: prospect(m, wp, me.id) }));

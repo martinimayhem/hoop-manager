@@ -25,6 +25,7 @@ import { ClubPage, CompetitionsScreen, CompetitionTable, PlayerPage, SquadScreen
 import { GameScreen, ScheduleScreen, TacticsScreen } from './season';
 import { HomeScreen } from './home';
 import { ChatScreen, MeetingScreen } from './talk';
+import { TalksScreen } from './talks';
 import './career.css';
 
 type Item = 'home' | 'squad' | 'tactics' | 'schedule' | 'competitions' | 'club';
@@ -50,6 +51,7 @@ function itemOf(w: World, v: View): Item {
     case 'contracts':
     case 'freeagents':
     case 'chat':
+    case 'talks':
     case 'meeting':
       return 'squad';
     case 'club':
@@ -135,6 +137,13 @@ export function crumbsOf(w: World, slot: number, v: View): Crumb[] {
       return [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: w.players[v.id]?.p.name ?? '?', short: surname(w.players[v.id]?.p.name), route: at({ kind: 'player', id: v.id }) }, { label: 'Talk', route: at(v) }];
     case 'meeting':
       return [{ label: 'Squad', route: at({ kind: 'squad' }) }, { label: 'Team meeting', route: at(v) }];
+    case 'talks': {
+      const wp = w.players[v.id];
+      const mine = wp?.club === w.human?.club && wp?.status === 'club';
+      const step = offseasonOf(w)?.step;
+      const from: Crumb = mine && step === 'contracts' ? { label: 'Contracts', route: at({ kind: 'contracts' }) } : mine ? { label: 'Squad', route: at({ kind: 'squad' }) } : step === 'free' ? { label: 'Free agents', route: at({ kind: 'freeagents' }) } : comps;
+      return [from, { label: wp?.p.name ?? '?', short: surname(wp?.p.name), route: at({ kind: 'player', id: v.id }) }, { label: 'Contract talks', short: 'Talks', route: at(v) }];
+    }
   }
 }
 
@@ -312,6 +321,7 @@ export function CareerShell({ world, slot, view, actions }: { world: World; slot
           {view.kind === 'freeagents' && <FreeAgentsScreen w={world} nav={nav} actions={actions.deals} />}
           {view.kind === 'chat' && <ChatScreen key={view.id} w={world} id={view.id} onSaid={actions.onLife} onEnd={leave} />}
           {view.kind === 'meeting' && <MeetingScreen w={world} onHeld={actions.onLife} onEnd={leave} />}
+          {view.kind === 'talks' && <TalksScreen key={view.id} w={world} id={view.id} onWorld={actions.onLife} onEnd={leave} />}
         </main>
       </div>
     </div>

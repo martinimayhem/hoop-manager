@@ -64,9 +64,28 @@ try {
     log(`  top bar Continue: "${await text('.cr-continue-top')}"`);
     await shot('request');
     refusedName = (await req.locator('.cr-link').first().textContent())?.trim() ?? null;
-    await req.getByRole('button', { name: 'Refuse' }).click();
+    await req.locator('.ds-msg-ic').click();
+    await page.locator('.ds-reader').getByRole('button', { name: 'Refuse' }).click();
     log(`  refused ${refusedName}; Continue now: "${await text('.cr-continue-top')}"`);
   } else log('  no request at this rollover');
+
+  // Contract talks (slice L1 part 4): opens them from the list's panel, logs what the screen shows, agrees the promises.
+  const talksOpen = async (who) => {
+    await page.locator('.mk-offer-btn').click();
+    await page.locator('.ds-talks-c').waitFor();
+    log(`  talks with ${who}: ${(await text('.ds-grid.talks > .ds-stack')).slice(0, 400)}`);
+    log(`    promises: ${(await text('.ds-talks-c .ds-panel-b')).slice(0, 400)}`);
+    await page.getByRole('button', { name: 'Agree promises' }).click();
+    await page.getByRole('button', { name: /Propose terms/ }).waitFor();
+    log(`    terms: ${(await text('.ds-talks-c .ds-panel-b')).slice(0, 500)}`);
+    log(`    footer: ${await text('.ds-talks-c .ds-panel-f')}`);
+  };
+  const talksEnd = async () => {
+    const done = page.getByRole('button', { name: 'Done' });
+    if (await done.count()) await done.click();
+    else await page.getByRole('button', { name: 'Walk away' }).click();
+    await page.locator('.mk').waitFor();
+  };
 
   // ---- End of season: the contract screen ----
   log('\n## End of season: contracts');
@@ -87,11 +106,14 @@ try {
     if (i >= count) continue;
     await rows.nth(i).click();
     const who = (await rows.nth(i).locator('.cr-link').first().textContent())?.trim();
-    if (await page.getByRole('button', { name: 'His demand' }).count()) await page.getByRole('button', { name: 'His demand' }).click();
-    log(`  offer to ${who}: ${await text('.mk-panel .cr-offer-note')} · ${await text('.mk-leaves')}`);
-    await page.locator('.mk-offer-btn').click();
-    await page.waitForTimeout(200);
-    log(`  → ${await text('.mk-panel .cr-offer-note')} · status "${await text(`.mk-table tbody tr:nth-child(${i + 1}) .mk-status`)}"`);
+    await talksOpen(who);
+    await page.getByRole('button', { name: /suggest an offer/i }).click();
+    log(`    suggested: ${(await text('.ds-talks-c .ds-panel-b')).slice(0, 300)}`);
+    await page.getByRole('button', { name: /Propose terms/ }).click();
+    log(`    → ${(await text('.ds-talks-c .ds-panel-b')).slice(0, 300)}`);
+    await shot(`talks-${kept.length + 1}`);
+    await talksEnd();
+    log(`  status "${await text(`.mk-table tbody tr:nth-child(${i + 1}) .mk-status`)}"`);
     kept.push(who);
   }
   log(`  strip after: ${await strip()}`);
@@ -105,17 +127,13 @@ try {
   log(`  undone: status "${await text('.mk-table tbody tr:nth-child(3) .mk-status')}"`);
   // Lower an offer until he says no, and send it.
   await rows.nth(0).click();
-  for (let i = 0; i < 20; i++) {
-    const t = await text('.mk-panel .cr-offer-note');
-    if (/say no/.test(t)) break;
-    log(`    ${await text('.mk-offer .mk-field')}: "${t}"`);
-    await page.getByRole('button', { name: 'Less wage' }).click();
-  }
-  log(`  lowered to: ${await text('.mk-offer .mk-field')} → "${await text('.mk-panel .cr-offer-note')}"`);
-  await page.locator('.mk-offer-btn').click();
-  await page.waitForTimeout(200);
-  log(`  sent: "${await text('.mk-panel .cr-offer-note')}"`);
-  await shot('said-no');
+  await talksOpen((await rows.nth(0).locator('.cr-link').first().textContent())?.trim());
+  for (let i = 0; i < 3; i++) if (await page.getByRole('button', { name: 'Less yearly wage' }).isEnabled()) await page.getByRole('button', { name: 'Less yearly wage' }).click();
+  log(`  lowered: likely answer "${await text('.ds-talks-c .ds-answer')}"`);
+  await page.getByRole('button', { name: /Propose terms/ }).click();
+  log(`  sent: his words "${await text('.ds-quote')}", ${await page.locator('.ds-pat').getAttribute('aria-label')}`);
+  await shot('countered');
+  await talksEnd();
   await page.locator('.mk-panel').getByRole('tab', { name: 'Compare' }).click();
   log(`  compare: ${await text('.mk-panel .mk-compare-body')}`);
   await page.locator('.mk-panel').getByRole('tab', { name: 'Details' }).click();
@@ -163,10 +181,13 @@ try {
     await rows.nth(best.i).click();
     await page.locator('.mk-panel').getByRole('tab', { name: 'Offer' }).click();
     const who = (await rows.nth(best.i).locator('.cr-link').first().textContent())?.trim();
-    await page.locator('.mk-offer-btn').click();
-    await page.waitForTimeout(300);
-    log(`  signed? ${who}: "${await text('.mk-panel .cr-offer-note')}"; strip ${await strip()}`);
+    await talksOpen(who);
+    await page.getByRole('button', { name: /suggest an offer/i }).click();
+    await page.getByRole('button', { name: /Propose terms/ }).click();
+    log(`  signed? ${who}: "${(await text('.ds-talks-c .ds-panel-b')).slice(0, 200)}"`);
     await shot('fa-signed');
+    await talksEnd();
+    log(`  strip ${await strip()}`);
   }
   await page.locator('.cr-toggle', { hasText: /Won't consider/ }).click();
   log(`  with who won't consider you: ${await rows.count()} rows on this page`);

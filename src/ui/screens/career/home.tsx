@@ -46,6 +46,7 @@ function msgOf(w: World, m: InboxItem, index: number): Msg {
   const open = !!d && !d.done;
   if (d?.kind === 'chat') return { index, m, open, sender: d.player, icon: MessageCircle, from: w.players[d.player]?.p.name ?? 'Player', subject: `Wants to talk: ${TOPIC_NAME[d.topic].toLowerCase()}` };
   if (d?.kind === 'newContract') return { index, m, open, sender: d.player, icon: FileText, from: w.players[d.player]?.p.name ?? 'Player', subject: 'Wants a new contract' };
+  if (d?.kind === 'option') return { index, m, open, sender: d.player, icon: FileText, from: w.players[d.player]?.p.name ?? 'Player', subject: 'Team option on next season' };
   switch (m.kind) {
     case 'result':
       return { index, m, open, icon: Play, from: 'Result', subject: m.text.split(', ')[0] };
@@ -76,7 +77,7 @@ function when(w: World, day: number): string {
 
 // ---------------------------------------------------------------------------
 
-export function HomeScreen({ w, nav, onPrepare, onDecision, onRead }: { w: World; nav: Nav; onPrepare: () => void; onDecision?: (index: number, answer: 'talk' | 'refuse') => void; onRead?: (index: number) => void }) {
+export function HomeScreen({ w, nav, onPrepare, onDecision, onRead }: { w: World; nav: Nav; onPrepare: () => void; onDecision?: (index: number, answer: 'talk' | 'refuse' | 'keep' | 'drop') => void; onRead?: (index: number) => void }) {
   const p = playOf(w);
   const me = clubById(w, w.human!.club)!;
   // Newest first, with messages that still need your answer on top (they block Continue: GAME_FLOW §3.3).
@@ -170,7 +171,7 @@ export function HomeScreen({ w, nav, onPrepare, onDecision, onRead }: { w: World
 // ---------------------------------------------------------------------------
 // The reading pane
 
-function Reader({ w, msg, nav, onDecision, onPrepare }: { w: World; msg?: Msg; nav: Nav; onDecision?: (index: number, answer: 'talk' | 'refuse') => void; onPrepare: () => void }) {
+function Reader({ w, msg, nav, onDecision, onPrepare }: { w: World; msg?: Msg; nav: Nav; onDecision?: (index: number, answer: 'talk' | 'refuse' | 'keep' | 'drop') => void; onPrepare: () => void }) {
   const p = playOf(w);
   const me = clubById(w, w.human!.club)!;
   if (!msg) {
@@ -270,7 +271,15 @@ function Reader({ w, msg, nav, onDecision, onPrepare }: { w: World; msg?: Msg; n
             <Button onClick={() => onDecision(msg.index, 'refuse')}>Refuse</Button>
           </>
         )}
-        {d?.done && <span className="ds-muted">{d.kind === 'chat' ? 'You talked to him.' : d.done === 'talk' ? 'You opened talks.' : 'You refused.'}</span>}
+        {d && !d.done && d.kind === 'option' && onDecision && (
+          <>
+            <Button kind="primary" onClick={() => onDecision(msg.index, 'keep')}>
+              Keep him
+            </Button>
+            <Button onClick={() => onDecision(msg.index, 'drop')}>Let the contract end</Button>
+          </>
+        )}
+        {d?.done && <span className="ds-muted">{d.kind === 'chat' ? 'You talked to him.' : d.done === 'talk' ? 'You opened talks.' : d.done === 'keep' ? 'You kept him for next season.' : d.done === 'drop' ? 'His contract ends this summer.' : 'You refused.'}</span>}
         {g?.score && (
           <Button icon={Play} onClick={() => nav.go({ kind: 'game', id: String(g.id) })}>
             Box score
@@ -432,7 +441,9 @@ function NextGame({ w, me, nav, onPrepare }: { w: World; me: WorldClub; nav: Nav
       title={today ? 'Your game today' : 'Next game'}
       aside={
         <>
-          {shortDate(w.season, next.day)} · <CompLink id={next.comp} name={compName(w, next.comp)} />
+          {/* "Today" is in the title; the competition by its short name (it must fit beside it at 1024 wide). */}
+          {today ? '' : `${shortDate(w.season, next.day)} · `}
+          <CompLink id={next.comp} name={compName(w, next.comp).replace('Big League · ', 'BL ').replace(/^(?!Big )(.+) League$/, '$1')} />
           {next.label ? `, ${next.label.toLowerCase()}` : ''}
         </>
       }

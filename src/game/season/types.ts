@@ -79,7 +79,7 @@ export interface InboxItem {
    * A message that needs your answer (GAME_FLOW §3.3): it blocks Continue until answered. A player
    * asking for a new contract (WORLD_SPEC §7.0), or asking to talk to you (slice L1: answered in the chat).
    */
-  decision?: { kind: 'newContract'; player: string; done?: 'talk' | 'refuse' } | { kind: 'chat'; player: string; topic: 'minutes' | 'promise' | 'leave'; done?: 'talk' };
+  decision?: { kind: 'newContract'; player: string; done?: 'talk' | 'refuse' } | { kind: 'chat'; player: string; topic: 'minutes' | 'promise' | 'leave'; done?: 'talk' } | { kind: 'option'; player: string; done?: 'keep' | 'drop' };
   /** The game it is about. */
   game?: number;
   /** Opened in the inbox's reading pane (slice L1: Home as on the reference sheet). */

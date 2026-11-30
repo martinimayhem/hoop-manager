@@ -61,22 +61,18 @@ try {
   await shot('contracts');
   const rows = page.locator('.mk-table tbody tr');
   log(`contract screen: ${await rows.count()} rows`);
-  // Lower an offer until he says no.
+  // Contract talks (slice L1 part 4): promises, terms, the assistant's offer, signed.
   await rows.first().click();
-  for (let i = 0; i < 12; i++) {
-    const t = (await page.locator('.mk-panel .cr-offer-note').first().textContent()) ?? '';
-    if (/say no/.test(t)) break;
-    await page.getByRole('button', { name: 'Less wage' }).click();
-  }
-  await shot('contracts-says-no');
   await page.locator('.mk-offer-btn').click();
-  await page.waitForTimeout(200);
-  await shot('contracts-answer');
-  // Agree at his demand.
-  await page.getByRole('button', { name: 'His demand' }).click();
-  await page.locator('.mk-offer-btn').click();
-  await page.waitForTimeout(200);
-  await shot('contracts-agreed');
+  await page.locator('.ds-talks-c').waitFor();
+  await shot('talks-promises');
+  await page.getByRole('button', { name: 'Agree promises' }).click();
+  await page.getByRole('button', { name: /suggest an offer/i }).click();
+  await shot('talks-terms');
+  await page.getByRole('button', { name: /Propose terms/ }).click();
+  await shot('talks-signed');
+  await page.getByRole('button', { name: /Done|Walk away/ }).first().click();
+  await page.locator('.mk').waitFor();
   // Let the second go, then undo.
   await rows.nth(1).click();
   await page.getByRole('button', { name: 'Let him go' }).click();
@@ -127,8 +123,10 @@ try {
     await shot('freeagents-profile');
     await page.locator('.mk-panel').getByRole('tab', { name: 'Offer' }).click();
     await page.locator('.mk-offer-btn').click();
-    await page.waitForTimeout(200);
-    await shot('freeagents-signed');
+    await page.locator('.ds-talks-c').waitFor();
+    await shot('freeagents-talks');
+    await page.getByRole('button', { name: 'Walk away' }).click();
+    await page.locator('.mk').waitFor();
   }
   await page.locator('.cr-toggle', { hasText: /Won't consider/ }).click();
   await shot('freeagents-wont');

@@ -3,6 +3,7 @@
 // Simulate, the match, the result), the season review, and saving: after every matchday, and when you
 // leave the career (GAME_FLOW §6.1b).
 
+import { answerOption } from '../../../game/season/talks';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { CareerLinks } from './links';
 import { RESPOND_EVENT } from './season';
@@ -185,8 +186,9 @@ export function CareerApp({ initial, slot, view, onWorld }: { initial: World; sl
     onRelease: (id) => commitDeal(releasePlayer(latest.current, id)),
     onDecision: (index, answer) => {
       const item = playOf(latest.current).inbox[index];
+      if (answer === 'keep' || answer === 'drop') return commitDeal(answerOption(latest.current, index, answer === 'keep'));
       commitDeal(answerRequest(latest.current, index, answer));
-      if (answer === 'talk' && item?.decision) go({ kind: 'contracts', id: item.decision.player });
+      if (answer === 'talk' && item?.decision) go({ kind: 'talks', id: item.decision.player });
     },
     onFreeDone: () => {
       const short = shortOf(latest.current, latest.current.human!.club);

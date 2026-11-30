@@ -61,7 +61,7 @@ export function SquadScreen({ w, club, nav }: { w: World; club: WorldClub; nav: 
           </button>
         )}
       </div>
-      <SquadTable w={w} club={club} tab={tab} view={view} onContract={(id) => nav.go({ kind: 'contracts', id })} />
+      <SquadTable w={w} club={club} tab={tab} view={view} onContract={(id) => nav.go({ kind: 'talks', id })} />
     </div>
   );
 }
@@ -234,7 +234,7 @@ export function PlayerPage({ w, id, nav, onRelease }: { w: World; id: string; na
                   <h2>Contract</h2>
                   {mine && wp.status === 'club' && (
                     <span className="cr-contract-actions">
-                      <button className="cr-chip link" onClick={() => nav.go({ kind: 'contracts', id: wp.p.id })}>
+                      <button className="cr-chip link" onClick={() => nav.go({ kind: 'talks', id: wp.p.id })}>
                         Offer new contract
                       </button>
                       {onRelease && (

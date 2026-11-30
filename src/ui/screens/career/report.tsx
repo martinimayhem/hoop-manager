@@ -7,7 +7,7 @@ import { playOf } from '../../../game/season/play';
 import { POSITION_PLURAL, rankAtPosition, reportOn, type Report, type Seen } from '../../../game/life/report';
 import type { World, WorldPlayer } from '../../../game/world/types';
 import { Label, Panel, ProsCons, Radar, Stars } from '../../system';
-import { PlayerLink } from './links';
+import { LinkedText, PlayerLink } from './links';
 import { attrRange, isMine, mid, overallRange, playerStars, potentialRange } from './parts';
 
 /** How your staff see a player: exactly if he is yours, else the scouts' ranges. */
@@ -17,17 +17,17 @@ export function seenBy(w: World, wp: WorldPlayer): Seen {
 
 const fmt = (axis: string, v: number) => (axis.endsWith('%') ? `${(v * 100).toFixed(0)}%` : v.toFixed(1));
 
-function Verdict({ r }: { r: Report }) {
+export function Verdict({ r }: { r: Report }) {
   return (
     <>
       <div className="ds-sum">{r.verdict}</div>
       <div className="ds-starline">
         <span className="ds-muted">Ability</span>
         <Stars n={r.ability.stars} kind="ability" />
-        <span className="ds-muted">{r.ability.label}</span>
+        <span className="ds-muted"><LinkedText text={r.ability.label} /></span>
         <span className="ds-muted">Potential</span>
         <Stars n={r.potential.stars} kind="potential" />
-        <span className="ds-muted">{r.potential.label}</span>
+        <span className="ds-muted"><LinkedText text={r.potential.label} /></span>
       </div>
     </>
   );
@@ -49,14 +49,14 @@ function ProsAndCons({ r }: { r: Report }) {
 }
 
 /** His rank among your first team at his position (him included if he is not yours). */
-function RankList({ w, wp }: { w: World; wp: WorldPlayer }) {
+export function RankList({ w, wp, linkHim }: { w: World; wp: WorldPlayer; /** Off on his own page (a link to where you are). */ linkHim?: boolean }) {
   const rows = rankAtPosition(w, wp, (x) => mid(overallRange(w, x)));
   return (
     <div className="ds-rank">
       {rows.map((x, i) => (
         <div key={x.id} className={x.him ? 'me' : ''}>
           <span>{i + 1}</span>
-          {x.him ? <b className="ds-ellipsis">{w.players[x.id].p.name}</b> : <span className="ds-ellipsis"><PlayerLink id={x.id} /></span>}
+          {x.him ? <b className="ds-ellipsis">{linkHim ? <PlayerLink id={x.id} /> : w.players[x.id].p.name}</b> : <span className="ds-ellipsis"><PlayerLink id={x.id} /></span>}
           <Stars n={playerStars(w, w.players[x.id]).ability} kind="ability" size={14} />
         </div>
       ))}

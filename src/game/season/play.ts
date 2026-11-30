@@ -21,6 +21,7 @@ import { BIG_LEAGUE, STAT_KEYS, type BoxLine, type BoxSide, type InboxItem, type
 import { answerRequest, halfway, lastYearReminder, openDecisions } from './contracts';
 import { addRecent, isLifeDay, weeklyLife, type WeekNews } from '../life/life';
 import { answerChatsAuto, weeklyChats } from '../life/chats';
+import { answerOption, playoffBonuses, seasonOptions } from './talks';
 
 /** Players who dress for a game (GAME_FLOW §5.1). */
 export const DRESSED = 12;
@@ -297,7 +298,8 @@ export function closeDay(w: World): World {
   closed = expiringNews(closed);
   const p = playOf(closed);
   if (p.games.some((g) => !g.score && !g.off)) return closed;
-  const ended: World = { ...closed, play: { ...p, phase: 'review', moment: null } };
+  // Before the offseason (contract talks, slice L1): playoff bonuses paid, options decided.
+  const ended: World = seasonOptions(playoffBonuses({ ...closed, play: { ...p, phase: 'review', moment: null } }));
   return addInbox(ended, { day: p.day, kind: 'end', text: `The season is over. Your season review is ready.` });
 }
 
@@ -611,5 +613,7 @@ export async function advanceAnswering(w: World, sim: (inputs: SimInput[]) => Pr
     for (const item of openDecisions(cur)) if (item.decision?.kind === 'newContract') cur = answerRequest(cur, playOf(cur).inbox.indexOf(item), 'refuse');
     // Players who asked to talk get the calmest answer offered (slice L1).
     cur = answerChatsAuto(cur);
+    // Team options: kept (headless runs).
+    for (const item of openDecisions(cur)) if (item.decision?.kind === 'option') cur = answerOption(cur, playOf(cur).inbox.indexOf(item), true);
   }
 }
